@@ -1,8 +1,8 @@
 // Local test harness: runs the Apps Script files in Node with an in-memory Google Sheet,
 // serves the static site, launches the real Python solver on "generate", and fakes Claude.
 // Usage: TZ=Asia/Kuala_Lumpur node tests/harness.js [port]
-const fs = require('fs'), path = require('path'), http = require('http'), vm = require('vm'), crypto = require('crypto');
-const { spawn } = require('child_process');
+const fs = require('fs'), path = require('path'), http = require('http'), vm = require('vm'), crypto = require('crypto'), os = require('os');
+const { spawn, execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const PORT = Number(process.argv[2] || 8787);
 const API = `http://localhost:${PORT}/api`;
@@ -129,6 +129,20 @@ ctx.__reqs = sample.requests;
 vm.runInContext(`Object.keys(__reqs).forEach(function(n){ saveRequests_('2026-12', n, __reqs[n], '', 'seed'); });`, ctx);
 // known PINs for tests
 vm.runInContext(`writeStaffField_('Zuhailah', {pin: '1111'}); writeStaffField_('Khairul', {pin: '2222'}); writeStaffField_('Aida', {pin: '3333'});`, ctx);
+
+// December 2026 is meant to already be a published roster (like real life), so solve and publish it now,
+// synchronously, with the real solver — the same way run_from_api.py is run locally (--input/--output, no HTTP).
+{
+  const inFile = path.join(os.tmpdir(), 'ep_roster_seed_input.json');
+  const outFile = path.join(os.tmpdir(), 'ep_roster_seed_output.json');
+  fs.writeFileSync(inFile, JSON.stringify(vm.runInContext(`buildSolverInput_('2026-12')`, ctx)));
+  execFileSync('python3', ['run_from_api.py', '--month', '2026-12', '--input', inFile, '--output', outFile, '--time-limit', '30'],
+    { cwd: path.join(ROOT, 'solver'), stdio: 'inherit' });
+  ctx.__seedResult = JSON.parse(fs.readFileSync(outFile, 'utf8'));
+  vm.runInContext(`apiSolverResult_({ month: '2026-12', result: __seedResult });
+    apiPublish_({ month: '2026-12' }, { name: 'Zuhailah' });`, ctx);
+  fs.unlinkSync(inFile); fs.unlinkSync(outFile);
+}
 
 // ---------- HTTP ----------
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
