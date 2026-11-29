@@ -1,0 +1,312 @@
+// Roster maker console
+const A = { month: null, ov: null, roster: null, codes: [], tab: 'requests', bot: [], poll: null };
+const SHIFT_LABEL = { AM_R1: 'AM Resus 1', AM_R2: 'AM Resus 2', AM_ISO12: 'AM Iso 1&2', AM_ISO3: 'AM Iso 3/Obs', FC: 'AM First Call',
+  PM_R1: 'PM Resus 1', PM_R2: 'PM Resus 2', PM_ISO12: 'PM Iso 1&2', SC: 'PM Second Call', N: 'Night', OH: 'Office hour',
+  WEDAY: 'Weekend First Call', OC: 'Weekend Second Call' };
+const WD_SHIFTS = ['AM_R1', 'AM_R2', 'AM_ISO12', 'AM_ISO3', 'FC', 'PM_R1', 'PM_R2', 'PM_ISO12', 'SC', 'N', 'OH'];
+const WE_SHIFTS = ['WEDAY', 'OC'];
+
+boot();
+
+async function boot() {
+  const u = Store.user;
+  if (!Store.token || !u || !u.admin) { $('#gate').classList.remove('hidden'); return; }
+  $('#who').textContent = 'Dr ' + u.name;
+  $('#app').classList.remove('hidden');
+  $$('#tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+  $('#prevM').onclick = () => load(shiftMonth(A.month, -1));
+  $('#nextM').onclick = () => load(shiftMonth(A.month, 1));
+  $('#saveMonth').onclick = () => busy($('#saveMonth'), saveMonth);
+  $('#genBtn').onclick = () => busy($('#genBtn'), generate);
+  $('#reviewBtn').onclick = () => busy($('#reviewBtn'), review);
+  $('#pubBtn').onclick = () => busy($('#pubBtn'), publish);
+  $('#eBtn').onclick = () => busy($('#eBtn'), quickEdit);
+  $('#eDay').onchange = fillShiftSelect;
+  $('#botForm').onsubmit = e => { e.preventDefault(); sendBot(); };
+  $('#botIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendBot(); } });
+  $('#botClear').onclick = () => { A.bot = []; saveBot(); renderBot(); };
+  $('#addStaff').onclick = () => busy($('#addStaff'), addStaff);
+  $('#saveCfg').onclick = () => busy($('#saveCfg'), saveCfg);
+  try { A.bot = JSON.parse(sessionStorage.getItem('epr_bot') || '[]'); } catch (e) { A.bot = []; }
+  await load(null);
+}
+
+function showTab(t) {
+  A.tab = t;
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  ['requests', 'month', 'roster', 'bot', 'staff'].forEach(x => $('#tab-' + x).classList.toggle('hidden', x !== t));
+  if (t === 'roster') loadRoster();
+  if (t === 'staff') loadStaff();
+  if (t === 'bot') renderBot();
+}
+
+async function load(month) {
+  A.ov = await api('adminOverview', { month });
+  A.month = A.ov.meta.month; A.codes = A.ov.codes;
+  $('#monthTitle').textContent = 'Roster for ' + monthLabel(A.month);
+  renderRequests(); renderMonth();
+  if (A.tab === 'roster') loadRoster();
+  if (A.tab === 'staff') loadStaff();
+}
+
+// ---------- Requests ----------
+function kindOf(code) { return (A.codes.find(c => c.code === code) || {}).kind || 'wish'; }
+
+function renderRequests() {
+  const ov = A.ov, active = ov.staff.filter(s => s.active && !s.away);
+  const sub = active.filter(s => s.submitted), not = active.filter(s => !s.submitted);
+  const m = ov.meta;
+  $('#subSummary').innerHTML = `<div class="row"><div class="grow"><b>${sub.length} of ${active.length}</b> EPs have submitted requests.
+    Deadline ${new Date(m.deadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${m.deadline_passed ? '<span class="stat-bad">(passed)</span>' : ''}.
+    ${m.open ? '' : '<span class="stat-bad">Requests closed.</span>'}</div></div>
+    ${not.length ? `<p class="muted">Not submitted: ${not.map(s => esc(s.name)).join(', ')}</p>` : ''}
+    ${Object.keys(m.away).length ? `<p class="muted">Not in department: ${Object.keys(m.away).map(n => esc(n) + ' (' + esc(m.away[n]) + ')').join(', ')}</p>` : ''}`;
+  let h = '<table class="matrix"><thead><tr><th class="name">EP</th><th>Grp</th>';
+  m.days.forEach(d => { h += `<th class="${d.weekend || d.ph ? 'we' : ''}">${d.day}<br><span class="muted">${d.dow[0]}${d.ph ? '*' : ''}</span></th>`; });
+  h += '<th>Note</th></tr></thead><tbody>';
+  ov.staff.filter(s => s.active).forEach(s => {
+    const r = (ov.requests[s.name] || {}).days || {};
+    h += `<tr><td class="name">${esc(s.name)}${s.away ? ' <span class="muted">(away)</span>' : ''}</td><td>${esc(s.group)}</td>`;
+    m.days.forEach(d => {
+      const v = r[d.day];
+      h += `<td class="${d.weekend || d.ph ? 'we' : ''}" data-n="${esc(s.name)}" data-d="${d.day}" title="${v ? esc(v.code + (v.note ? ': ' + v.note : '')) : ''}">${v ? `<span class="chip k-${kindOf(v.code)}">${esc(v.code)}</span>` : ''}</td>`;
+    });
+    h += `<td class="left" style="min-width:160px">${esc((ov.requests[s.name] || {}).note || '')}</td></tr>`;
+  });
+  $('#matrix').innerHTML = h + '</tbody></table>';
+  $$('#matrix td[data-d]').forEach(td => td.onclick = () => editRequestFor(td.dataset.n, Number(td.dataset.d)));
+}
+
+async function editRequestFor(name, day) {
+  const days = Object.assign({}, ((A.ov.requests[name] || {}).days) || {});
+  const cur = days[day];
+  const code = prompt(`${name}, day ${day}\nCode (${A.codes.map(c => c.code).join(', ')}), blank to clear:`, cur ? cur.code : '');
+  if (code === null) return;
+  if (!code.trim()) delete days[day];
+  else {
+    const note = prompt('Note (optional, required for LV and CRS):', cur ? cur.note : '') || '';
+    days[day] = { code: code.trim().toUpperCase(), note };
+  }
+  try {
+    await api('saveRequestsFor', { month: A.month, name, days, note: (A.ov.requests[name] || {}).note || '' });
+    toast('Saved'); await load(A.month);
+  } catch (e) { toast(e.message, 4000); }
+}
+
+// ---------- Month setup ----------
+function renderMonth() {
+  const m = A.ov.meta;
+  $('#phIn').value = m.public_holidays.join(', ');
+  $('#dlIn').value = m.deadline.slice(0, 10);
+  $('#openIn').checked = m.open;
+  $('#awayList').innerHTML = A.ov.staff.filter(s => s.active).map(s => `
+    <div class="row" style="margin:4px 0"><label class="row" style="margin:0;width:170px;color:var(--ink)"><input type="checkbox" data-away="${esc(s.name)}" style="width:auto" ${m.away[s.name] ? 'checked' : ''}> ${esc(s.name)}</label>
+    <input class="grow" data-reason="${esc(s.name)}" value="${esc(m.away[s.name] || '')}" placeholder="reason" style="width:auto"></div>`).join('');
+}
+
+async function saveMonth() {
+  const away = {};
+  $$('[data-away]').forEach(cb => { if (cb.checked) away[cb.dataset.away] = $(`[data-reason="${CSS.escape(cb.dataset.away)}"]`).value || 'away'; });
+  const ph = $('#phIn').value.split(/[,\s]+/).filter(Boolean).map(Number).filter(n => n >= 1 && n <= 31);
+  await api('saveMonth', { month: A.month, fields: { public_holidays: ph, deadline: $('#dlIn').value, open: $('#openIn').checked, away } });
+  toast('Month setup saved'); await load(A.month);
+}
+
+// ---------- Roster ----------
+async function loadRoster() {
+  const r = await api('getRoster', { month: A.month });
+  A.roster = r;
+  const m = r.meta;
+  const st = m.status || 'not generated';
+  $('#rStatus').innerHTML = `<b>${esc(st)}</b> ${m.status_detail ? '— ' + esc(m.status_detail) : ''}`;
+  clearInterval(A.poll);
+  if (st === 'generating') A.poll = setInterval(async () => {
+    const mi = await api('monthInfo', { month: A.month });
+    if (mi.status !== 'generating') { clearInterval(A.poll); toast('Roster run finished: ' + mi.status_detail, 4000); loadRoster(); }
+  }, 10000);
+  if (!r.roster) { $('#rosterArea').classList.add('hidden'); $('#rFacts').innerHTML = ''; return; }
+  $('#rosterArea').classList.remove('hidden');
+  const res = r.roster.result, wants = res.wants || [];
+  const met = wants.filter(w => w.met).length;
+  $('#rFacts').innerHTML = `<span class="pill">Version ${r.roster.version}</span><span class="pill">${esc(r.roster.status)}</span>
+    <span class="pill">Wishes met ${met}/${wants.length}</span><span class="pill">${(r.roster.edits || []).length} manual edits</span>
+    <span class="pill" style="${r.errors.length ? 'background:#fde8e6;color:#8a1c15' : ''}">${r.errors.length} rule errors</span>`;
+  $('#errCard').innerHTML = r.errors.length ? `<h2>Rule errors</h2><ul>${r.errors.map(e => `<li class="stat-bad">${esc(e)}</li>`).join('')}</ul>` : '<span class="muted">No hard-rule errors.</span>';
+  renderReview(r.roster.review);
+  renderGrid();
+  renderStats(r.stats);
+  const un = wants.filter(w => !w.met);
+  $('#unmet').innerHTML = un.length ? '<ul>' + un.map(w => `<li>${esc(w.name)} — day ${w.day}: ${esc(w.code)} ${w.text && w.text !== w.code ? '(' + esc(w.text) + ')' : ''}</li>`).join('') + '</ul>' : '<span class="muted">All wishes met.</span>';
+  // quick edit selects
+  $('#eDay').innerHTML = m.days.map(d => `<option value="${d.day}">${d.dow} ${d.day}${d.ph ? ' PH' : ''}</option>`).join('');
+  $('#eName').innerHTML = r.staff.map(s => `<option>${esc(s.name)}</option>`).join('');
+  fillShiftSelect();
+  $('#pubBtn').disabled = r.roster.status === 'published';
+  $('#pubBtn').textContent = r.roster.published ? 'Publish again' : 'Publish roster';
+}
+
+function fillShiftSelect() {
+  const d = Number($('#eDay').value || 1), di = A.roster.meta.days[d - 1];
+  const list = (di.weekend || di.ph) ? WE_SHIFTS : WD_SHIFTS;
+  $('#eShift').innerHTML = '<option value="">— nothing (off) —</option>' + list.map(s => `<option value="${s}">${SHIFT_LABEL[s]}</option>`).join('');
+}
+
+function reviewFlags(review) {
+  const flags = {};
+  if (!review) return flags;
+  const assign = A.roster.roster.result.assign, extras = A.roster.roster.result.extras || {};
+  (review.points || []).forEach(p => (p.days || []).forEach(d => (p.people || []).forEach(n => {
+    const di = A.roster.meta.days[d - 1]; if (!di) return;
+    const t = (assign[String(d)] || []).find(x => x[1] === n);
+    let col = t ? (t[0] === 'WEDAY' ? 'FC' : t[0]) : null;
+    if (!col && (extras[d] || {}).post && extras[d].post.includes(n)) col = 'post';
+    if (!col) col = 'leave';
+    flags[d + '|' + col] = (flags[d + '|' + col] ? flags[d + '|' + col] + '\n' : '') + p.type + ': ' + p.text;
+  })));
+  return flags;
+}
+
+function renderGrid() {
+  const r = A.roster;
+  $('#rosterGrid').innerHTML = renderRosterTable(r.meta, r.roster.result.assign, r.roster.result.extras, { flags: reviewFlags(r.roster.review) });
+}
+
+function renderReview(rv) {
+  if (!rv) { $('#review').innerHTML = 'No review yet. Ask Claude to review this draft before publishing.'; return; }
+  const stale = rv.version !== A.roster.roster.version || (A.roster.roster.edits || []).length;
+  $('#review').innerHTML = `${stale ? '<div class="banner warn">The roster changed after this review. Ask again for an up-to-date review.</div>' : ''}
+    <ul>${(rv.summary || []).map(s => `<li>${esc(s)}</li>`).join('')}</ul>
+    <ol class="points">${(rv.points || []).map(p => `<li><span class="t">${esc(p.type)}</span>${esc(p.text)}</li>`).join('')}</ol>`;
+}
+
+function renderStats(stats) {
+  const cfg = (A.cfg || {}).groups;
+  let h = '<table><thead><tr><th>EP</th><th>Group</th><th>Night</th><th>Fri night</th><th>Wkend 2nd call</th><th>Wkend 1st call</th><th>Total calls</th><th>PM</th><th>AM</th><th>Office hr</th></tr></thead><tbody>';
+  stats.forEach(s => {
+    h += `<tr><td>${esc(s.name)}</td><td class="num">${esc(s.group)}</td><td class="num">${s.night}</td><td class="num">${s.fri_night}</td><td class="num">${s.oc}</td><td class="num">${s.weday}</td><td class="num"><b>${s.calls}</b></td><td class="num">${s.pm}</td><td class="num">${s.am}</td><td class="num">${s.oh}</td></tr>`;
+  });
+  $('#stats').innerHTML = h + '</tbody></table>';
+}
+
+async function generate() {
+  if (A.roster && A.roster.roster && !confirm('Generate a new draft? It replaces the current draft' + ($('#keepEdits').checked ? ' (your manual edits are kept as locks).' : '.'))) return;
+  await api('generate', { month: A.month, keepEditsAsLocks: $('#keepEdits').checked });
+  toast('Started. The draft appears here in 1–3 minutes.', 4000);
+  await loadRoster();
+}
+
+async function review() {
+  await api('aiReview', { month: A.month });
+  await loadRoster(); toast('Review ready');
+}
+
+async function publish() {
+  if (A.roster.errors.length && !confirm(`There are ${A.roster.errors.length} rule errors. Publish anyway?`)) return;
+  if (!confirm('Publish this roster to all EPs and write it to the Google Sheet?')) return;
+  const r = await api('publish', { month: A.month });
+  toast('Published'); await loadRoster();
+  if (r.url) window.open(r.url, '_blank');
+}
+
+async function quickEdit() {
+  const ch = [{ day: Number($('#eDay').value), name: $('#eName').value, shift: $('#eShift').value || null }];
+  const r = await api('editRoster', { month: A.month, changes: ch, reason: $('#eReason').value || 'quick edit' });
+  toast(r.errors.length > r.errors_before ? `Saved, but rule errors went from ${r.errors_before} to ${r.errors.length}` : 'Saved', 4000);
+  await loadRoster();
+}
+
+// ---------- Bot ----------
+const SUGG = ['Which wishes were not met and why?', 'Show total calls for the gazette group', 'Swap Aida\'s night on the 11th with Jessica',
+  'Rathini balik dari UK 20hb, boleh masukkan dia?', 'Make Liana able to do weekend on-call too', 'Lock Chan off on 31st and re-run'];
+
+function saveBot() { try { sessionStorage.setItem('epr_bot', JSON.stringify(A.bot)); } catch (e) { } }
+
+function renderBot() {
+  $('#sugg').innerHTML = SUGG.map(s => `<span class="pill" style="cursor:pointer">${esc(s)}</span>`).join('');
+  $$('#sugg .pill').forEach(p => p.onclick = () => { $('#botIn').value = p.textContent; $('#botIn').focus(); });
+  const log = $('#log');
+  const items = [];
+  A.bot.forEach(m => {
+    if (m.role === 'user' && typeof m.content === 'string') items.push(`<div class="msg user">${esc(m.content)}</div>`);
+    if (m.role === 'assistant') {
+      const txt = (m.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n');
+      const tools = (m.content || []).filter(c => c.type === 'tool_use').map(c => c.name);
+      if (txt || tools.length) items.push(`<div class="msg ai">${esc(txt)}${tools.length ? `<div class="acts">used: ${tools.map(esc).join(', ')}</div>` : ''}</div>`);
+    }
+  });
+  log.innerHTML = items.join('') || '<p class="muted">Start by asking a question about this month\'s roster.</p>';
+  log.scrollTop = log.scrollHeight;
+}
+
+async function sendBot() {
+  const text = $('#botIn').value.trim();
+  if (!text) return;
+  $('#botIn').value = '';
+  A.bot.push({ role: 'user', content: text });
+  renderBot();
+  $('#log').insertAdjacentHTML('beforeend', '<div class="msg ai" id="thinking">Working on it…</div>');
+  $('#botBtn').disabled = true;
+  try {
+    const r = await api('botChat', { month: A.month, messages: A.bot });
+    A.bot = r.messages; saveBot(); renderBot();
+    if ((r.actions || []).some(a => !['get_rules', 'get_requests', 'get_roster', 'get_stats', 'list_overrides'].includes(a.tool) && !a.error)) {
+      A.ov = await api('adminOverview', { month: A.month }); renderRequests(); renderMonth();
+    }
+  } catch (e) {
+    A.bot.pop(); renderBot(); toast(e.message, 5000); $('#botIn').value = text;
+  } finally { $('#botBtn').disabled = false; }
+}
+
+// ---------- Staff & rules ----------
+async function loadStaff() {
+  const r = await api('getConfig');
+  A.cfg = r.config;
+  const groups = Object.keys(r.config.groups);
+  let h = '<table><thead><tr><th>Name</th><th>Group</th><th>Active</th><th>Roster maker</th><th>PM max / month</th><th>Weekend 1st call</th><th>Posts only</th><th>Note</th><th>PIN</th></tr></thead><tbody>';
+  r.staff.forEach(s => {
+    h += `<tr data-name="${esc(s.name)}"><td>${esc(s.name)}</td>
+      <td><select data-f="group">${groups.map(g => `<option ${g === s.group ? 'selected' : ''}>${g}</option>`).join('')}</select></td>
+      <td class="num"><input type="checkbox" data-f="active" ${s.active ? 'checked' : ''} style="width:auto"></td>
+      <td class="num"><input type="checkbox" data-f="admin" ${s.admin ? 'checked' : ''} style="width:auto"></td>
+      <td><input data-f="pm_max_month" value="${s.pm_max_month ?? ''}" style="width:60px" placeholder="—"></td>
+      <td><select data-f="can_weday"><option value="" ${s.can_weday === null ? 'selected' : ''}>group default</option><option value="true" ${s.can_weday === true ? 'selected' : ''}>yes</option><option value="false" ${s.can_weday === false ? 'selected' : ''}>no</option></select></td>
+      <td><input data-f="posts_only" value="${esc((s.posts_only || []).join(','))}" style="width:110px" placeholder="all posts"></td>
+      <td><input data-f="note" value="${esc(s.note)}" style="min-width:160px"></td>
+      <td>${esc(s.pin)} <button data-reset style="padding:2px 6px;font-size:11px">new PIN</button></td></tr>`;
+  });
+  $('#staffTbl').innerHTML = h + '</tbody></table>';
+  $$('#staffTbl [data-f]').forEach(el => el.onchange = async () => {
+    const name = el.closest('tr').dataset.name, f = el.dataset.f;
+    let v = el.type === 'checkbox' ? el.checked : el.value;
+    if (f === 'pm_max_month') v = v === '' ? null : Number(v);
+    if (f === 'can_weday') v = v === '' ? null : v === 'true';
+    if (f === 'posts_only') v = v.split(/[,\s]+/).filter(Boolean);
+    try { await api('saveStaff', { staff: { name, [f]: v } }); toast('Saved ' + name); } catch (e) { toast(e.message, 4000); }
+  });
+  $$('#staffTbl [data-reset]').forEach(b => b.onclick = async () => {
+    const name = b.closest('tr').dataset.name;
+    if (!confirm('Give ' + name + ' a new PIN?')) return;
+    await api('saveStaff', { staff: { name, reset_pin: true } }); loadStaff();
+  });
+  const G = r.config.groups;
+  $('#rulesView').innerHTML = '<table><thead><tr><th>Group</th><th>Nights</th><th>Total calls</th><th>Weekend 1st call</th><th>Weekend 2nd call</th><th>Friday rule</th></tr></thead><tbody>' +
+    Object.keys(G).map(g => { const x = G[g]; const rng = v => v ? v.join('–') : '—';
+      return `<tr><td><b>${g}</b> ${esc(x.label || '')}</td><td>${x.can_night ? rng(x.night) : 'none'}</td><td>${rng(x.calls_total)}</td><td>${x.can_weday ? rng(x.weekend_day) : 'no'}</td><td>${x.can_oc ? rng(x.weekend_oncall) : 'no'}</td>
+      <td>${x.fri_night_required ? 'must do ' + x.fri_night_required + ' Friday night' : x.fri_night_cuts_weekend ? 'Friday night → only 1 weekend call' : '—'}</td></tr>`; }).join('') +
+    `</tbody></table><p class="muted">Daily cover: AM ${r.config.coverage.weekday_am_total.join('–')}, PM ${r.config.coverage.weekday_pm_total.join('–')}, night ${r.config.coverage.night.join('–')}, weekend first call ${r.config.coverage.weekend_day.join('–')}, weekend second call ${r.config.coverage.weekend_oncall.join('–')}. Non-consultant PM: ${r.config.pm_per_week_max_nonconsultant}/week where possible.</p>`;
+  $('#cfgJson').value = JSON.stringify(r.config, null, 2);
+}
+
+async function addStaff() {
+  const name = $('#newName').value.trim();
+  if (!name) return toast('Type a name');
+  await api('saveStaff', { add: true, staff: { name, group: $('#newGroup').value } });
+  $('#newName').value = ''; toast('Added ' + name); loadStaff();
+}
+
+async function saveCfg() {
+  let cfg;
+  try { cfg = JSON.parse($('#cfgJson').value); } catch (e) { return toast('That is not valid JSON'); }
+  await api('saveConfig', { config: cfg, reason: 'edited JSON in console' });
+  toast('Rules saved'); loadStaff();
+}

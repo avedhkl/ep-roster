@@ -1,0 +1,188 @@
+/**
+ * EP HKL Roster — Apps Script API.
+ * Bound to the Google Sheet owned by avedhkl@moh.gov.my (the database).
+ * Deploy: Deploy > New deployment > Web app > Execute as: Me, Who has access: Anyone.
+ * Run setup() once from the editor before the first deployment.
+ */
+
+var SHEETS = {
+  Settings: ['key', 'value'],
+  Staff: ['name', 'group', 'pin', 'active', 'admin', 'pm_max_month', 'can_weday', 'posts_only', 'note'],
+  Months: ['month', 'public_holidays', 'away_json', 'deadline', 'open', 'status', 'status_detail', 'updated'],
+  Requests: ['month', 'name', 'days_json', 'note', 'updated'],
+  Rosters: ['month', 'status', 'version', 'updated', 'by', 'result_json', 'review_json', 'edits_json', 'published_json', 'published_at'],
+  Overrides: ['month', 'name', 'day', 'shift', 'kind', 'reason', 'by', 'created'],
+  Log: ['time', 'who', 'action', 'detail']
+};
+
+// ---------- HTTP entry points ----------
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.action) return handle_(p);
+  return json_({ ok: true, app: 'EP HKL Roster API', time: new Date().toISOString() });
+}
+
+function doPost(e) {
+  var body = {};
+  try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); }
+  catch (err) { return json_({ ok: false, error: 'Bad JSON' }); }
+  return handle_(body);
+}
+
+/** Built on first use: Apps Script runs files in order, so later files' functions are not defined yet at load time. */
+function routes_() {
+  return {
+  // public
+  'ping': { role: null, fn: function (b) { return { time: new Date().toISOString() }; } },
+  'staffNames': { role: null, fn: apiStaffNames_ },
+  'login': { role: null, fn: apiLogin_ },
+  // EP
+  'monthInfo': { role: 'ep', fn: apiMonthInfo_ },
+  'myRequests': { role: 'ep', fn: apiMyRequests_ },
+  'saveMyRequests': { role: 'ep', fn: apiSaveMyRequests_ },
+  'aiParseRequest': { role: 'ep', fn: apiAiParseRequest_ },
+  'publishedRoster': { role: 'ep', fn: apiPublishedRoster_ },
+  // roster maker
+  'adminOverview': { role: 'admin', fn: apiAdminOverview_ },
+  'saveMonth': { role: 'admin', fn: apiSaveMonth_ },
+  'getConfig': { role: 'admin', fn: apiGetConfig_ },
+  'saveConfig': { role: 'admin', fn: apiSaveConfig_ },
+  'saveStaff': { role: 'admin', fn: apiSaveStaff_ },
+  'generate': { role: 'admin', fn: apiGenerate_ },
+  'getRoster': { role: 'admin', fn: apiGetRoster_ },
+  'editRoster': { role: 'admin', fn: apiEditRoster_ },
+  'aiReview': { role: 'admin', fn: apiAiReview_ },
+  'publish': { role: 'admin', fn: apiPublish_ },
+  'botChat': { role: 'admin', fn: apiBotChat_ },
+  'saveRequestsFor': { role: 'admin', fn: apiSaveRequestsFor_ },
+  // GitHub Action
+  'solverInput': { role: 'solver', fn: apiSolverInput_ },
+  'solverResult': { role: 'solver', fn: apiSolverResult_ }
+  };
+}
+
+function handle_(b) {
+  try {
+    var r = routes_()[b.action];
+    if (!r) return json_({ ok: false, error: 'Unknown action: ' + b.action });
+    var user = null;
+    if (r.role === 'solver') {
+      if (!b.key || b.key !== prop_('SOLVER_KEY')) return json_({ ok: false, error: 'Bad solver key' });
+      user = { name: 'solver', role: 'solver' };
+    } else if (r.role) {
+      user = verifyToken_(b.token);
+      if (!user) return json_({ ok: false, error: 'Please log in again', auth: false });
+      if (r.role === 'admin' && !user.admin) return json_({ ok: false, error: 'Roster maker access only' });
+    }
+    var data = r.fn(b, user);
+    return json_({ ok: true, data: data });
+  } catch (err) {
+    log_('system', 'error', b.action + ': ' + err);
+    return json_({ ok: false, error: String(err.message || err) });
+  }
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ---------- auth ----------
+function apiStaffNames_() {
+  return readStaff_().filter(function (s) { return s.active; }).map(function (s) { return s.name; });
+}
+
+function apiLogin_(b) {
+  var name = String(b.name || '').trim(), pin = String(b.pin || '').trim();
+  var s = readStaff_().filter(function (x) { return x.name.toLowerCase() === name.toLowerCase(); })[0];
+  var ok = s && s.active && String(s.pin) === pin && pin.length >= 4;
+  if (!ok) {
+    Utilities.sleep(600);
+    throw new Error('Name or PIN not recognised');
+  }
+  log_(s.name, 'login', '');
+  return { token: makeToken_(s.name, s.admin), name: s.name, admin: !!s.admin, group: s.group };
+}
+
+function makeToken_(name, admin) {
+  var exp = Date.now() + 1000 * 60 * 60 * 24 * 14; // 14 days
+  var payload = Utilities.base64EncodeWebSafe(JSON.stringify({ n: name, a: !!admin, e: exp }));
+  return payload + '.' + sign_(payload);
+}
+
+function verifyToken_(tok) {
+  if (!tok || tok.indexOf('.') < 0) return null;
+  var parts = tok.split('.');
+  if (sign_(parts[0]) !== parts[1]) return null;
+  var p = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0])).getDataAsString());
+  if (p.e < Date.now()) return null;
+  var s = readStaff_().filter(function (x) { return x.name === p.n; })[0];
+  if (!s || !s.active) return null;
+  return { name: s.name, admin: !!s.admin, role: s.admin ? 'admin' : 'ep', group: s.group };
+}
+
+function sign_(text) {
+  var sig = Utilities.computeHmacSha256Signature(text, prop_('TOKEN_SECRET'));
+  return Utilities.base64EncodeWebSafe(sig).replace(/=+$/, '');
+}
+
+// ---------- helpers ----------
+function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k); }
+
+function ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }
+
+function sheet_(name) {
+  var sh = ss_().getSheetByName(name);
+  if (!sh) {
+    sh = ss_().insertSheet(name);
+    sh.getRange(1, 1, 1, SHEETS[name].length).setValues([SHEETS[name]]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+/** Read a table into objects keyed by header. Each object gets _row (1-based sheet row). */
+function rows_(name) {
+  var sh = sheet_(name);
+  var v = sh.getDataRange().getValues();
+  var h = v.shift() || [];
+  return v.map(function (r, i) {
+    var o = { _row: i + 2 };
+    h.forEach(function (k, j) { o[k] = r[j]; });
+    return o;
+  });
+}
+
+function upsert_(name, keyFn, obj) {
+  var sh = sheet_(name), head = SHEETS[name];
+  var existing = rows_(name).filter(keyFn)[0];
+  var row = head.map(function (k) { return obj[k] !== undefined ? obj[k] : (existing ? existing[k] : ''); });
+  if (existing) sh.getRange(existing._row, 1, 1, head.length).setValues([row]);
+  else sh.appendRow(row);
+}
+
+function log_(who, action, detail) {
+  try { sheet_('Log').appendRow([new Date(), who, action, String(detail || '').slice(0, 4000)]); } catch (e) { }
+}
+
+function setting_(key, fallback) {
+  var r = rows_('Settings').filter(function (x) { return x.key === key; })[0];
+  return r && r.value !== '' ? r.value : fallback;
+}
+
+function setSetting_(key, value) {
+  upsert_('Settings', function (x) { return x.key === key; }, { key: key, value: value });
+}
+
+function bool_(v) { return v === true || String(v).toUpperCase() === 'TRUE' || v === 1 || v === '1'; }
+
+function withLock_(fn) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+
+/** Month key as 'yyyy-MM' even if the sheet turned it into a Date. */
+function mk_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, 'Asia/Kuala_Lumpur', 'yyyy-MM');
+  return String(v || '').trim();
+}

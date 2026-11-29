@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EP Roster Request · ETD HKL</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%231f4e78%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-size=%2716%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Arial%27%3EEP%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<header class="top">
+  <h1>EP Roster · ETD HKL</h1>
+  <span class="who" id="who"></span>
+  <a id="adminLink" class="hidden" href="admin.html"><button>Roster maker</button></a>
+  <button id="logout" class="hidden">Log out</button>
+</header>
+
+<main>
+  <!-- login -->
+  <section id="loginView" class="card login hidden">
+    <h2>Log in</h2>
+    <label for="name">Your name</label>
+    <select id="name"><option value="">Loading…</option></select>
+    <label for="pin">PIN</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8">
+    <p class="muted">Your PIN is given by the roster maker. Ask Dr Zuhailah if you don't have one.</p>
+    <button class="primary" id="loginBtn" style="width:100%">Log in</button>
+  </section>
+
+  <!-- request form -->
+  <section id="reqView" class="hidden">
+    <div class="tabs">
+      <button class="on" data-tab="req">My requests</button>
+      <button data-tab="ros">My roster</button>
+    </div>
+
+    <div id="tab-req">
+      <div class="card">
+        <div class="row">
+          <button class="ghost" id="prevM" aria-label="Previous month">‹</button>
+          <h2 class="grow" id="monthTitle" style="margin:0;text-align:center"></h2>
+          <button class="ghost" id="nextM" aria-label="Next month">›</button>
+        </div>
+        <div id="deadline" class="banner info" style="margin:10px 0 0"></div>
+      </div>
+
+      <div class="card">
+        <h2>Type your request (optional)</h2>
+        <p class="muted">Write it the way you would in WhatsApp, in English or BM. Claude will fill in the calendar for you to check before saving.<br>
+        e.g. <i>"AL 7–11 Dec Sri Lanka, no call 19–20, nak night 15hb, kursus TLSM 14–15"</i></p>
+        <textarea id="aiText" placeholder="Your request…"></textarea>
+        <div class="row" style="margin-top:8px"><button id="aiBtn">Fill calendar from text</button></div>
+        <div id="aiQs" class="banner warn hidden" style="margin-top:10px"></div>
+      </div>
+
+      <div class="card">
+        <h2>Tap a day to set a request</h2>
+        <div class="cal" id="cal"></div>
+        <div class="row muted" style="margin-top:10px;gap:14px">
+          <span><span class="chip k-leave">AL</span> leave</span>
+          <span><span class="chip k-activity">CRS</span> course</span>
+          <span><span class="chip k-block">X</span> no call</span>
+          <span><span class="chip k-wish">ON</span> wish</span>
+        </div>
+        <label for="genNote">Anything else the roster maker should know (optional)</label>
+        <textarea id="genNote" placeholder="e.g. prefer my nights in the first half of the month"></textarea>
+        <div class="row" style="margin-top:12px">
+          <button class="primary" id="saveBtn">Save requests</button>
+          <span class="muted" id="savedAt"></span>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-ros" class="hidden">
+      <div class="card"><h2 id="rosTitle">My roster</h2><div id="rosBody" class="muted">Loading…</div></div>
+    </div>
+  </section>
+</main>
+
+<!-- code picker -->
+<div class="sheet-bg hidden" id="picker">
+  <div class="sheet">
+    <div class="row"><h2 class="grow" id="pickTitle" style="margin:0"></h2><button class="ghost" id="pickClose">Close</button></div>
+    <div class="codes" id="codeBtns"></div>
+    <div id="noteWrap"><label for="pickNote">Note (what / where)</label><input id="pickNote" maxlength="200" placeholder="e.g. TLSM course, Sri Lanka"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="primary grow" id="pickOk">Set</button>
+      <button id="pickClear">Clear day</button>
+    </div>
+  </div>
+</div>
+
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/ep.js"></script>
+</body>
+</html>

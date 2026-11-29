@@ -1,0 +1,2432 @@
+{
+ "month": "2026-12",
+ "public_holidays": [
+  25
+ ],
+ "config": {
+  "coverage": {
+   "weekday_am": {
+    "R1": [
+     1,
+     1
+    ],
+    "R2": [
+     1,
+     2
+    ],
+    "ISO12": [
+     1,
+     2
+    ],
+    "ISO3": [
+     1,
+     1
+    ],
+    "FC": [
+     1,
+     1
+    ]
+   },
+   "weekday_am_total": [
+    6,
+    7
+   ],
+   "weekday_pm": {
+    "R1": [
+     1,
+     1
+    ],
+    "R2": [
+     1,
+     1
+    ],
+    "ISO12": [
+     1,
+     2
+    ],
+    "SC": [
+     1,
+     1
+    ]
+   },
+   "weekday_pm_total": [
+    4,
+    5
+   ],
+   "night": [
+    2,
+    3
+   ],
+   "weekend_day": [
+    2,
+    3
+   ],
+   "weekend_oncall": [
+    2,
+    3
+   ]
+  },
+  "groups": {
+   "A": {
+    "label": "Consultant / no nights",
+    "night": [
+     0,
+     0
+    ],
+    "weekend_oncall": [
+     0,
+     0
+    ],
+    "weekend_day": [
+     1,
+     2
+    ],
+    "can_night": false,
+    "can_oc": false,
+    "can_weday": true
+   },
+   "B": {
+    "label": "Senior EP (nights + weekend first call)",
+    "night": [
+     1,
+     2
+    ],
+    "calls_total": [
+     3,
+     4
+    ],
+    "weekend_day": [
+     1,
+     2
+    ],
+    "can_night": true,
+    "can_oc": false,
+    "can_weday": true,
+    "fri_night_cuts_weekend": true
+   },
+   "C": {
+    "label": "Non-gazette junior",
+    "calls_total": [
+     3,
+     4
+    ],
+    "weekend_oncall": [
+     1,
+     2
+    ],
+    "can_night": true,
+    "can_oc": true,
+    "can_weday": false,
+    "fri_night_cuts_weekend": true
+   },
+   "C+": {
+    "label": "Gazette (under gazettement)",
+    "calls_total": [
+     5,
+     6
+    ],
+    "weekend_oncall": [
+     2,
+     2
+    ],
+    "fri_night_required": 1,
+    "can_night": true,
+    "can_oc": true,
+    "can_weday": false
+   }
+  },
+  "post_rules": {
+   "FC": {
+    "groups": [
+     "A",
+     "B"
+    ],
+    "exclude": [
+     "Alzamani",
+     "Hidayah"
+    ]
+   },
+   "SC": {
+    "groups": [
+     "C",
+     "C+"
+    ],
+    "exclude": []
+   }
+  },
+  "pm_per_week_max_nonconsultant": 1,
+  "pm_per_week_hard_max": 2
+ },
+ "staff": [
+  {
+   "name": "Alzamani",
+   "group": "A",
+   "pm_max_month": 0,
+   "note": "HOD"
+  },
+  {
+   "name": "Hidayah",
+   "group": "A",
+   "pm_max_month": 0
+  },
+  {
+   "name": "Umul",
+   "group": "A",
+   "pm_max_month": 1
+  },
+  {
+   "name": "Hafiz",
+   "group": "A",
+   "pm_max_month": 4
+  },
+  {
+   "name": "Shamila",
+   "group": "A",
+   "pm_max_month": 4
+  },
+  {
+   "name": "Hasnita",
+   "group": "A",
+   "pm_max_month": 4
+  },
+  {
+   "name": "Ibrahim",
+   "group": "B",
+   "pm_max_month": 2,
+   "note": "consultant who does nights: PM 2/52"
+  },
+  {
+   "name": "Mawar",
+   "group": "B"
+  },
+  {
+   "name": "Zuhailah",
+   "group": "B"
+  },
+  {
+   "name": "Rathini",
+   "group": "B"
+  },
+  {
+   "name": "Khaire",
+   "group": "B"
+  },
+  {
+   "name": "Anwar",
+   "group": "B"
+  },
+  {
+   "name": "Hajar",
+   "group": "B"
+  },
+  {
+   "name": "Chan",
+   "group": "B"
+  },
+  {
+   "name": "Liana",
+   "group": "C",
+   "posts_only": [
+    "ISO12",
+    "ISO3"
+   ],
+   "note": "Iso only (TIMB approved)",
+   "can_weday": true
+  },
+  {
+   "name": "Jessica",
+   "group": "C"
+  },
+  {
+   "name": "Azman.A",
+   "group": "C"
+  },
+  {
+   "name": "Aida",
+   "group": "C"
+  },
+  {
+   "name": "Khairul",
+   "group": "C"
+  },
+  {
+   "name": "Aswad",
+   "group": "C"
+  },
+  {
+   "name": "Chong",
+   "group": "C"
+  },
+  {
+   "name": "Nafisah",
+   "group": "C"
+  },
+  {
+   "name": "Afiq",
+   "group": "C"
+  },
+  {
+   "name": "Elise Wong",
+   "group": "C"
+  },
+  {
+   "name": "Azizi",
+   "group": "C+"
+  },
+  {
+   "name": "Fareena",
+   "group": "C+"
+  },
+  {
+   "name": "Fatin",
+   "group": "C+"
+  },
+  {
+   "name": "Syafiza",
+   "group": "C+"
+  },
+  {
+   "name": "Gopi",
+   "group": "C+"
+  },
+  {
+   "name": "Azman.S",
+   "group": "C+"
+  }
+ ],
+ "requests": {
+  "Hidayah": {
+   "1": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "3": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "12": {
+    "code": "X",
+    "note": ""
+   },
+   "13": {
+    "code": "X",
+    "note": ""
+   },
+   "16": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "17": {
+    "code": "AL",
+    "note": ""
+   },
+   "18": {
+    "code": "AL",
+    "note": ""
+   },
+   "19": {
+    "code": "X",
+    "note": ""
+   },
+   "20": {
+    "code": "X",
+    "note": ""
+   },
+   "30": {
+    "code": "CRS",
+    "note": "course"
+   }
+  },
+  "Ibrahim": {
+   "1": {
+    "code": "AL",
+    "note": ""
+   },
+   "2": {
+    "code": "AL",
+    "note": ""
+   },
+   "3": {
+    "code": "AL",
+    "note": ""
+   },
+   "4": {
+    "code": "CG",
+    "note": ""
+   },
+   "5": {
+    "code": "X",
+    "note": ""
+   },
+   "7": {
+    "code": "AM",
+    "note": ""
+   },
+   "8": {
+    "code": "ON",
+    "note": ""
+   },
+   "10": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "11": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "12": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "13": {
+    "code": "X",
+    "note": ""
+   },
+   "14": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "15": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "16": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "17": {
+    "code": "AM",
+    "note": ""
+   },
+   "18": {
+    "code": "AM",
+    "note": ""
+   },
+   "20": {
+    "code": "OC",
+    "note": ""
+   },
+   "22": {
+    "code": "ON",
+    "note": ""
+   },
+   "24": {
+    "code": "CG",
+    "note": ""
+   },
+   "25": {
+    "code": "X",
+    "note": ""
+   },
+   "26": {
+    "code": "OC",
+    "note": ""
+   },
+   "27": {
+    "code": "X",
+    "note": ""
+   },
+   "28": {
+    "code": "AL",
+    "note": ""
+   },
+   "31": {
+    "code": "AM",
+    "note": ""
+   }
+  },
+  "Mawar": {
+   "1": {
+    "code": "AM",
+    "note": ""
+   },
+   "2": {
+    "code": "PM",
+    "note": ""
+   },
+   "3": {
+    "code": "AL",
+    "note": ""
+   },
+   "4": {
+    "code": "AM",
+    "note": ""
+   },
+   "5": {
+    "code": "OC",
+    "note": ""
+   },
+   "6": {
+    "code": "X",
+    "note": ""
+   },
+   "7": {
+    "code": "AL",
+    "note": ""
+   },
+   "8": {
+    "code": "AL",
+    "note": ""
+   },
+   "9": {
+    "code": "PM",
+    "note": ""
+   },
+   "10": {
+    "code": "AM",
+    "note": ""
+   },
+   "11": {
+    "code": "ON",
+    "note": ""
+   },
+   "12": {
+    "code": "X",
+    "note": ""
+   },
+   "13": {
+    "code": "X",
+    "note": ""
+   },
+   "14": {
+    "code": "AM",
+    "note": ""
+   },
+   "15": {
+    "code": "ON",
+    "note": ""
+   },
+   "16": {
+    "code": "X",
+    "note": ""
+   },
+   "17": {
+    "code": "AL",
+    "note": ""
+   },
+   "18": {
+    "code": "AL",
+    "note": ""
+   },
+   "19": {
+    "code": "X",
+    "note": ""
+   },
+   "20": {
+    "code": "X",
+    "note": ""
+   },
+   "21": {
+    "code": "AM",
+    "note": ""
+   },
+   "22": {
+    "code": "AM",
+    "note": ""
+   },
+   "23": {
+    "code": "AM",
+    "note": ""
+   },
+   "24": {
+    "code": "AM",
+    "note": ""
+   },
+   "25": {
+    "code": "OC",
+    "note": ""
+   },
+   "26": {
+    "code": "X",
+    "note": ""
+   },
+   "27": {
+    "code": "X",
+    "note": ""
+   },
+   "28": {
+    "code": "PM",
+    "note": ""
+   },
+   "29": {
+    "code": "PM",
+    "note": ""
+   },
+   "30": {
+    "code": "AM",
+    "note": ""
+   },
+   "31": {
+    "code": "AM",
+    "note": ""
+   }
+  },
+  "Hafiz": {
+   "1": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "2": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "3": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "4": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "5": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "6": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "14": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "15": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "16": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "17": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "18": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "19": {
+    "code": "X",
+    "note": ""
+   },
+   "20": {
+    "code": "X",
+    "note": ""
+   },
+   "25": {
+    "code": "X",
+    "note": ""
+   },
+   "26": {
+    "code": "X",
+    "note": ""
+   },
+   "27": {
+    "code": "X",
+    "note": ""
+   },
+   "28": {
+    "code": "AL",
+    "note": ""
+   },
+   "29": {
+    "code": "AL",
+    "note": ""
+   },
+   "30": {
+    "code": "AL",
+    "note": ""
+   },
+   "31": {
+    "code": "AL",
+    "note": ""
+   }
+  },
+  "Hasnita": {
+   "2": {
+    "code": "AL",
+    "note": ""
+   },
+   "3": {
+    "code": "MC",
+    "note": ""
+   },
+   "4": {
+    "code": "MC",
+    "note": ""
+   },
+   "5": {
+    "code": "X",
+    "note": ""
+   },
+   "6": {
+    "code": "X",
+    "note": ""
+   },
+   "7": {
+    "code": "AL",
+    "note": ""
+   },
+   "12": {
+    "code": "X",
+    "note": ""
+   },
+   "13": {
+    "code": "X",
+    "note": ""
+   },
+   "16": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "19": {
+    "code": "OC",
+    "note": ""
+   },
+   "25": {
+    "code": "OC",
+    "note": ""
+   },
+   "26": {
+    "code": "X",
+    "note": ""
+   },
+   "27": {
+    "code": "X",
+    "note": ""
+   },
+   "28": {
+    "code": "AL",
+    "note": ""
+   }
+  },
+  "Umul": {
+   "2": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "3": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "4": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "5": {
+    "code": "X",
+    "note": ""
+   },
+   "6": {
+    "code": "X",
+    "note": ""
+   },
+   "7": {
+    "code": "AL",
+    "note": ""
+   },
+   "8": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "9": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "10": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "11": {
+    "code": "AL",
+    "note": ""
+   },
+   "12": {
+    "code": "X",
+    "note": ""
+   },
+   "13": {
+    "code": "X",
+    "note": ""
+   },
+   "14": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "15": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "16": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "17": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "18": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "19": {
+    "code": "OC",
+    "note": ""
+   },
+   "20": {
+    "code": "OC",
+    "note": ""
+   },
+   "21": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "22": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "23": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "24": {
+    "code": "AL",
+    "note": ""
+   },
+   "25": {
+    "code": "X",
+    "note": ""
+   },
+   "26": {
+    "code": "X",
+    "note": ""
+   },
+   "27": {
+    "code": "X",
+    "note": ""
+   },
+   "30": {
+    "code": "CRS",
+    "note": "course"
+   }
+  },
+  "Shamila": {
+   "1": {
+    "code": "AL",
+    "note": ""
+   },
+   "2": {
+    "code": "PM",
+    "note": ""
+   },
+   "4": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "5": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "9": {
+    "code": "AL",
+    "note": ""
+   },
+   "10": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "11": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "12": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "13": {
+    "code": "X",
+    "note": ""
+   },
+   "14": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "15": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "16": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "17": {
+    "code": "PM",
+    "note": ""
+   },
+   "24": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "25": {
+    "code": "OC",
+    "note": ""
+   },
+   "27": {
+    "code": "OC",
+    "note": ""
+   },
+   "31": {
+    "code": "AL",
+    "note": ""
+   }
+  },
+  "Zuhailah": {
+   "1": {
+    "code": "X",
+    "note": ""
+   },
+   "2": {
+    "code": "X",
+    "note": ""
+   },
+   "3": {
+    "code": "X",
+    "note": ""
+   },
+   "4": {
+    "code": "X",
+    "note": ""
+   },
+   "9": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "10": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "12": {
+    "code": "X",
+    "note": ""
+   },
+   "21": {
+    "code": "X",
+    "note": ""
+   },
+   "22": {
+    "code": "X",
+    "note": ""
+   },
+   "23": {
+    "code": "X",
+    "note": ""
+   },
+   "24": {
+    "code": "X",
+    "note": ""
+   },
+   "25": {
+    "code": "X",
+    "note": ""
+   },
+   "26": {
+    "code": "X",
+    "note": ""
+   },
+   "27": {
+    "code": "X",
+    "note": ""
+   }
+  },
+  "Rathini": {
+   "4": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "8": {
+    "code": "AM",
+    "note": ""
+   },
+   "10": {
+    "code": "AM",
+    "note": ""
+   },
+   "11": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "12": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "13": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "14": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "15": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "16": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "17": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "18": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "19": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "20": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "21": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "22": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "23": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "24": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "25": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "26": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "27": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "28": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "29": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "30": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "31": {
+    "code": "LV",
+    "note": "outstation"
+   }
+  },
+  "Khaire": {
+   "1": {
+    "code": "AM",
+    "note": ""
+   },
+   "2": {
+    "code": "AM",
+    "note": ""
+   },
+   "3": {
+    "code": "AM",
+    "note": ""
+   },
+   "6": {
+    "code": "OC",
+    "note": ""
+   },
+   "8": {
+    "code": "AM",
+    "note": ""
+   },
+   "9": {
+    "code": "AM",
+    "note": ""
+   },
+   "10": {
+    "code": "AM",
+    "note": ""
+   },
+   "12": {
+    "code": "AL",
+    "note": ""
+   },
+   "13": {
+    "code": "AL",
+    "note": ""
+   },
+   "15": {
+    "code": "AM",
+    "note": ""
+   },
+   "16": {
+    "code": "AM",
+    "note": ""
+   },
+   "17": {
+    "code": "AM",
+    "note": ""
+   },
+   "20": {
+    "code": "OC",
+    "note": ""
+   },
+   "22": {
+    "code": "AM",
+    "note": ""
+   },
+   "23": {
+    "code": "AL",
+    "note": ""
+   },
+   "24": {
+    "code": "AL",
+    "note": ""
+   },
+   "25": {
+    "code": "AL",
+    "note": ""
+   },
+   "26": {
+    "code": "AL",
+    "note": ""
+   },
+   "27": {
+    "code": "AL",
+    "note": ""
+   },
+   "29": {
+    "code": "AM",
+    "note": ""
+   },
+   "30": {
+    "code": "AM",
+    "note": ""
+   },
+   "31": {
+    "code": "AM",
+    "note": ""
+   }
+  },
+  "Anwar": {
+   "2": {
+    "code": "PM",
+    "note": ""
+   },
+   "4": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "7": {
+    "code": "ON",
+    "note": ""
+   },
+   "9": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "10": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "11": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "12": {
+    "code": "X",
+    "note": ""
+   },
+   "13": {
+    "code": "OC",
+    "note": ""
+   },
+   "16": {
+    "code": "AL",
+    "note": ""
+   },
+   "17": {
+    "code": "AL",
+    "note": ""
+   },
+   "18": {
+    "code": "AL",
+    "note": ""
+   },
+   "19": {
+    "code": "X",
+    "note": ""
+   },
+   "20": {
+    "code": "X",
+    "note": ""
+   },
+   "21": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "22": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "23": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "27": {
+    "code": "OC",
+    "note": ""
+   },
+   "29": {
+    "code": "ON",
+    "note": ""
+   }
+  },
+  "Hajar": {
+   "1": {
+    "code": "ON",
+    "note": ""
+   },
+   "3": {
+    "code": "AL",
+    "note": ""
+   },
+   "4": {
+    "code": "OH",
+    "note": ""
+   },
+   "5": {
+    "code": "X",
+    "note": ""
+   },
+   "6": {
+    "code": "X",
+    "note": ""
+   },
+   "7": {
+    "code": "AL",
+    "note": ""
+   },
+   "8": {
+    "code": "ON",
+    "note": ""
+   },
+   "12": {
+    "code": "X",
+    "note": ""
+   },
+   "13": {
+    "code": "X",
+    "note": ""
+   },
+   "15": {
+    "code": "OH",
+    "note": ""
+   },
+   "18": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "21": {
+    "code": "AL",
+    "note": ""
+   },
+   "23": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "25": {
+    "code": "X",
+    "note": ""
+   },
+   "31": {
+    "code": "AL",
+    "note": ""
+   }
+  },
+  "Chan": {
+   "4": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "22": {
+    "code": "ON",
+    "note": ""
+   },
+   "24": {
+    "code": "AL",
+    "note": ""
+   },
+   "25": {
+    "code": "X",
+    "note": ""
+   },
+   "26": {
+    "code": "X",
+    "note": ""
+   },
+   "27": {
+    "code": "X",
+    "note": ""
+   },
+   "28": {
+    "code": "AL",
+    "note": ""
+   },
+   "29": {
+    "code": "AL",
+    "note": ""
+   },
+   "30": {
+    "code": "AL",
+    "note": ""
+   },
+   "31": {
+    "code": "AL",
+    "note": ""
+   }
+  },
+  "Liana": {
+   "1": {
+    "code": "AM",
+    "note": ""
+   },
+   "2": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "3": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "4": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "5": {
+    "code": "X",
+    "note": ""
+   },
+   "6": {
+    "code": "X",
+    "note": ""
+   },
+   "7": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "8": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "9": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "10": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "11": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "12": {
+    "code": "X",
+    "note": ""
+   },
+   "13": {
+    "code": "AM",
+    "note": ""
+   },
+   "15": {
+    "code": "ON",
+    "note": ""
+   },
+   "18": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "19": {
+    "code": "X",
+    "note": ""
+   },
+   "24": {
+    "code": "OC",
+    "note": ""
+   },
+   "25": {
+    "code": "OC",
+    "note": ""
+   },
+   "26": {
+    "code": "OC",
+    "note": ""
+   },
+   "27": {
+    "code": "OC",
+    "note": ""
+   }
+  },
+  "Jessica": {
+   "3": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "4": {
+    "code": "AL",
+    "note": ""
+   },
+   "5": {
+    "code": "X",
+    "note": ""
+   },
+   "6": {
+    "code": "X",
+    "note": ""
+   },
+   "8": {
+    "code": "CG",
+    "note": ""
+   },
+   "9": {
+    "code": "CG",
+    "note": ""
+   },
+   "10": {
+    "code": "CG",
+    "note": ""
+   },
+   "14": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "15": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "21": {
+    "code": "AL",
+    "note": ""
+   },
+   "22": {
+    "code": "ON",
+    "note": ""
+   },
+   "24": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "25": {
+    "code": "X",
+    "note": ""
+   },
+   "26": {
+    "code": "X",
+    "note": ""
+   },
+   "27": {
+    "code": "X",
+    "note": ""
+   },
+   "28": {
+    "code": "AL",
+    "note": ""
+   },
+   "31": {
+    "code": "AL",
+    "note": ""
+   }
+  },
+  "Azman.A": {
+   "3": {
+    "code": "ON",
+    "note": ""
+   },
+   "4": {
+    "code": "POST",
+    "note": ""
+   },
+   "5": {
+    "code": "X",
+    "note": ""
+   },
+   "6": {
+    "code": "X",
+    "note": ""
+   },
+   "7": {
+    "code": "AL",
+    "note": ""
+   },
+   "8": {
+    "code": "AL",
+    "note": ""
+   },
+   "9": {
+    "code": "AL",
+    "note": ""
+   },
+   "10": {
+    "code": "AL",
+    "note": ""
+   },
+   "11": {
+    "code": "AL",
+    "note": ""
+   },
+   "12": {
+    "code": "X",
+    "note": ""
+   },
+   "13": {
+    "code": "X",
+    "note": ""
+   },
+   "15": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "19": {
+    "code": "OC",
+    "note": ""
+   },
+   "21": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "22": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "25": {
+    "code": "OC",
+    "note": ""
+   },
+   "28": {
+    "code": "ON",
+    "note": ""
+   },
+   "30": {
+    "code": "AMO",
+    "note": ""
+   }
+  },
+  "Aida": {
+   "1": {
+    "code": "AL",
+    "note": ""
+   },
+   "9": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "10": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "11": {
+    "code": "ON",
+    "note": ""
+   },
+   "18": {
+    "code": "AL",
+    "note": ""
+   },
+   "19": {
+    "code": "X",
+    "note": ""
+   },
+   "20": {
+    "code": "X",
+    "note": ""
+   },
+   "21": {
+    "code": "AL",
+    "note": ""
+   },
+   "31": {
+    "code": "AL",
+    "note": ""
+   }
+  },
+  "Aswad": {
+   "1": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "3": {
+    "code": "OC",
+    "note": ""
+   },
+   "4": {
+    "code": "POST",
+    "note": ""
+   },
+   "5": {
+    "code": "X",
+    "note": ""
+   },
+   "6": {
+    "code": "X",
+    "note": ""
+   },
+   "7": {
+    "code": "OH",
+    "note": ""
+   },
+   "8": {
+    "code": "AL",
+    "note": ""
+   },
+   "9": {
+    "code": "AL",
+    "note": ""
+   },
+   "10": {
+    "code": "AL",
+    "note": ""
+   },
+   "11": {
+    "code": "AL",
+    "note": ""
+   },
+   "12": {
+    "code": "X",
+    "note": ""
+   },
+   "13": {
+    "code": "X",
+    "note": ""
+   },
+   "14": {
+    "code": "AL",
+    "note": ""
+   },
+   "15": {
+    "code": "AL",
+    "note": ""
+   },
+   "16": {
+    "code": "AL",
+    "note": ""
+   },
+   "17": {
+    "code": "AL",
+    "note": ""
+   },
+   "18": {
+    "code": "AL",
+    "note": ""
+   },
+   "19": {
+    "code": "X",
+    "note": ""
+   },
+   "20": {
+    "code": "X",
+    "note": ""
+   },
+   "22": {
+    "code": "OH",
+    "note": ""
+   },
+   "23": {
+    "code": "OH",
+    "note": ""
+   },
+   "26": {
+    "code": "OC",
+    "note": ""
+   },
+   "27": {
+    "code": "POST",
+    "note": ""
+   },
+   "29": {
+    "code": "OH",
+    "note": ""
+   }
+  },
+  "Khairul": {
+   "2": {
+    "code": "ON",
+    "note": ""
+   },
+   "4": {
+    "code": "AL",
+    "note": ""
+   },
+   "5": {
+    "code": "X",
+    "note": ""
+   },
+   "6": {
+    "code": "X",
+    "note": ""
+   },
+   "7": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "8": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "9": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "10": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "11": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "12": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "13": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "15": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "18": {
+    "code": "AL",
+    "note": ""
+   },
+   "19": {
+    "code": "X",
+    "note": ""
+   },
+   "20": {
+    "code": "X",
+    "note": ""
+   },
+   "21": {
+    "code": "AL",
+    "note": ""
+   },
+   "26": {
+    "code": "X",
+    "note": ""
+   }
+  },
+  "Chong": {
+   "1": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "4": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "5": {
+    "code": "X",
+    "note": ""
+   },
+   "6": {
+    "code": "OC",
+    "note": ""
+   },
+   "10": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "11": {
+    "code": "AL",
+    "note": ""
+   },
+   "12": {
+    "code": "X",
+    "note": ""
+   },
+   "13": {
+    "code": "X",
+    "note": ""
+   },
+   "14": {
+    "code": "AL",
+    "note": ""
+   },
+   "18": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "19": {
+    "code": "X",
+    "note": ""
+   },
+   "20": {
+    "code": "OC",
+    "note": ""
+   },
+   "24": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "25": {
+    "code": "X",
+    "note": ""
+   },
+   "26": {
+    "code": "X",
+    "note": ""
+   },
+   "27": {
+    "code": "X",
+    "note": ""
+   },
+   "30": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "31": {
+    "code": "CRS",
+    "note": "course"
+   }
+  },
+  "Nafisah": {
+   "1": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "2": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "3": {
+    "code": "PMON",
+    "note": ""
+   },
+   "10": {
+    "code": "AL",
+    "note": ""
+   },
+   "16": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "17": {
+    "code": "PMON",
+    "note": ""
+   },
+   "23": {
+    "code": "PMON",
+    "note": ""
+   },
+   "30": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "31": {
+    "code": "AL",
+    "note": ""
+   }
+  },
+  "Fareena": {
+   "2": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "3": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "4": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "6": {
+    "code": "X",
+    "note": ""
+   },
+   "7": {
+    "code": "AL",
+    "note": ""
+   },
+   "8": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "9": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "10": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "11": {
+    "code": "AL",
+    "note": ""
+   },
+   "12": {
+    "code": "X",
+    "note": ""
+   },
+   "13": {
+    "code": "OC",
+    "note": ""
+   },
+   "14": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "15": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "16": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "17": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "18": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "20": {
+    "code": "X",
+    "note": ""
+   },
+   "21": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "22": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "23": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "26": {
+    "code": "X",
+    "note": ""
+   },
+   "27": {
+    "code": "X",
+    "note": ""
+   },
+   "28": {
+    "code": "AL",
+    "note": ""
+   },
+   "29": {
+    "code": "AL",
+    "note": ""
+   },
+   "30": {
+    "code": "AL",
+    "note": ""
+   },
+   "31": {
+    "code": "AL",
+    "note": ""
+   }
+  },
+  "Afiq": {
+   "2": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "3": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "5": {
+    "code": "OC",
+    "note": ""
+   },
+   "9": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "12": {
+    "code": "X",
+    "note": ""
+   },
+   "13": {
+    "code": "X",
+    "note": ""
+   },
+   "14": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "16": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "19": {
+    "code": "X",
+    "note": ""
+   },
+   "20": {
+    "code": "X",
+    "note": ""
+   },
+   "21": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "22": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "23": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "25": {
+    "code": "OC",
+    "note": ""
+   },
+   "27": {
+    "code": "X",
+    "note": ""
+   },
+   "30": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "31": {
+    "code": "AL",
+    "note": ""
+   }
+  },
+  "Elise Wong": {
+   "1": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "2": {
+    "code": "AMO",
+    "note": ""
+   },
+   "4": {
+    "code": "AMO",
+    "note": ""
+   },
+   "5": {
+    "code": "X",
+    "note": ""
+   },
+   "6": {
+    "code": "OC",
+    "note": ""
+   },
+   "11": {
+    "code": "X",
+    "note": ""
+   },
+   "12": {
+    "code": "X",
+    "note": ""
+   },
+   "13": {
+    "code": "X",
+    "note": ""
+   },
+   "14": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "15": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "18": {
+    "code": "AMO",
+    "note": ""
+   },
+   "19": {
+    "code": "X",
+    "note": ""
+   },
+   "20": {
+    "code": "X",
+    "note": ""
+   },
+   "21": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "22": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "23": {
+    "code": "AMO",
+    "note": ""
+   },
+   "24": {
+    "code": "OC",
+    "note": ""
+   },
+   "25": {
+    "code": "POST",
+    "note": ""
+   },
+   "26": {
+    "code": "X",
+    "note": ""
+   },
+   "27": {
+    "code": "X",
+    "note": ""
+   },
+   "28": {
+    "code": "AL",
+    "note": ""
+   },
+   "29": {
+    "code": "AL",
+    "note": ""
+   },
+   "30": {
+    "code": "AL",
+    "note": ""
+   },
+   "31": {
+    "code": "AL",
+    "note": ""
+   }
+  },
+  "Azizi": {
+   "1": {
+    "code": "OC",
+    "note": ""
+   },
+   "4": {
+    "code": "AM",
+    "note": ""
+   },
+   "5": {
+    "code": "X",
+    "note": ""
+   },
+   "6": {
+    "code": "X",
+    "note": ""
+   },
+   "7": {
+    "code": "AL",
+    "note": ""
+   },
+   "10": {
+    "code": "AM",
+    "note": ""
+   },
+   "11": {
+    "code": "OH",
+    "note": ""
+   },
+   "12": {
+    "code": "X",
+    "note": ""
+   },
+   "13": {
+    "code": "X",
+    "note": ""
+   },
+   "17": {
+    "code": "AM",
+    "note": ""
+   },
+   "18": {
+    "code": "OC",
+    "note": ""
+   },
+   "26": {
+    "code": "OC",
+    "note": ""
+   },
+   "31": {
+    "code": "AM",
+    "note": ""
+   }
+  },
+  "Fatin": {
+   "1": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "2": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "3": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "4": {
+    "code": "AL",
+    "note": ""
+   },
+   "6": {
+    "code": "X",
+    "note": ""
+   },
+   "7": {
+    "code": "ON",
+    "note": ""
+   },
+   "12": {
+    "code": "OC",
+    "note": ""
+   },
+   "15": {
+    "code": "ON",
+    "note": ""
+   },
+   "19": {
+    "code": "OC",
+    "note": ""
+   },
+   "26": {
+    "code": "X",
+    "note": ""
+   },
+   "27": {
+    "code": "X",
+    "note": ""
+   },
+   "28": {
+    "code": "AL",
+    "note": ""
+   },
+   "30": {
+    "code": "CRS",
+    "note": "course"
+   }
+  },
+  "Syafiza": {
+   "4": {
+    "code": "AL",
+    "note": ""
+   },
+   "5": {
+    "code": "X",
+    "note": ""
+   },
+   "6": {
+    "code": "X",
+    "note": ""
+   },
+   "8": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "9": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "10": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "12": {
+    "code": "X",
+    "note": ""
+   },
+   "14": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "15": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "25": {
+    "code": "OC",
+    "note": ""
+   },
+   "26": {
+    "code": "POST",
+    "note": ""
+   },
+   "31": {
+    "code": "AL",
+    "note": ""
+   }
+  },
+  "Gopi": {
+   "2": {
+    "code": "CG",
+    "note": ""
+   },
+   "3": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "5": {
+    "code": "X",
+    "note": ""
+   },
+   "6": {
+    "code": "X",
+    "note": ""
+   },
+   "9": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "10": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "11": {
+    "code": "AM",
+    "note": ""
+   },
+   "12": {
+    "code": "X",
+    "note": ""
+   },
+   "17": {
+    "code": "PM",
+    "note": ""
+   },
+   "21": {
+    "code": "PMON",
+    "note": ""
+   },
+   "25": {
+    "code": "X",
+    "note": ""
+   },
+   "26": {
+    "code": "X",
+    "note": ""
+   }
+  },
+  "Azman.S": {
+   "1": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "2": {
+    "code": "LV",
+    "note": "outstation"
+   },
+   "8": {
+    "code": "AM",
+    "note": ""
+   },
+   "9": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "10": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "12": {
+    "code": "X",
+    "note": ""
+   },
+   "14": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "15": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "16": {
+    "code": "CRS",
+    "note": "course"
+   },
+   "22": {
+    "code": "ON",
+    "note": ""
+   },
+   "24": {
+    "code": "AL",
+    "note": ""
+   },
+   "25": {
+    "code": "X",
+    "note": ""
+   },
+   "26": {
+    "code": "X",
+    "note": ""
+   },
+   "27": {
+    "code": "X",
+    "note": ""
+   },
+   "28": {
+    "code": "AL",
+    "note": ""
+   },
+   "30": {
+    "code": "CRS",
+    "note": "course"
+   }
+  },
+  "Natrah": {
+   "1": {
+    "code": "AL",
+    "note": ""
+   },
+   "2": {
+    "code": "AL",
+    "note": ""
+   },
+   "3": {
+    "code": "AL",
+    "note": ""
+   },
+   "4": {
+    "code": "AL",
+    "note": ""
+   },
+   "5": {
+    "code": "X",
+    "note": ""
+   },
+   "6": {
+    "code": "X",
+    "note": ""
+   },
+   "7": {
+    "code": "LV",
+    "note": "outstation"
+   }
+  }
+ },
+ "overrides": []
+}

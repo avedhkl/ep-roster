@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roster Maker · EP Roster ETD HKL</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%231f4e78%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-size=%2716%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Arial%27%3EEP%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<header class="top">
+  <h1>Roster Maker · EP Roster ETD HKL</h1>
+  <span class="who" id="who"></span>
+  <a href="index.html"><button>My requests</button></a>
+</header>
+<main>
+  <div id="gate" class="card login hidden">
+    <h2>Roster maker access only</h2>
+    <p class="muted">Log in on the request page first with a roster-maker account.</p>
+    <a href="index.html"><button class="primary">Go to log in</button></a>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="card row">
+      <button class="ghost" id="prevM">‹</button>
+      <h2 class="grow" id="monthTitle" style="margin:0;text-align:center"></h2>
+      <button class="ghost" id="nextM">›</button>
+    </div>
+
+    <div class="tabs" id="tabs">
+      <button class="on" data-tab="requests">Requests</button>
+      <button data-tab="month">Month setup</button>
+      <button data-tab="roster">Roster</button>
+      <button data-tab="bot">Roster Helper (AI)</button>
+      <button data-tab="staff">Staff &amp; rules</button>
+    </div>
+
+    <!-- Requests -->
+    <section id="tab-requests">
+      <div class="card"><div id="subSummary"></div></div>
+      <div class="card">
+        <h2>All requests</h2>
+        <p class="muted">Click a cell to add or change a request on behalf of an EP.</p>
+        <div class="tbl-wrap" id="matrix"></div>
+      </div>
+    </section>
+
+    <!-- Month setup -->
+    <section id="tab-month" class="hidden">
+      <div class="card">
+        <h2>Month setup</h2>
+        <label>Public holidays (day numbers, comma separated)</label>
+        <input id="phIn" placeholder="e.g. 25">
+        <label>Request deadline</label>
+        <input id="dlIn" type="date">
+        <label><input type="checkbox" id="openIn" style="width:auto"> Requests open</label>
+        <h2 style="margin-top:16px">Not in the department this month</h2>
+        <p class="muted">Ticked EPs are left out of the roster (posting, long leave, study). Add a reason.</p>
+        <div id="awayList"></div>
+        <div class="row" style="margin-top:12px"><button class="primary" id="saveMonth">Save month setup</button></div>
+      </div>
+    </section>
+
+    <!-- Roster -->
+    <section id="tab-roster" class="hidden">
+      <div class="card">
+        <div class="row">
+          <div class="grow"><b>Status:</b> <span id="rStatus">—</span></div>
+          <label class="row" style="margin:0;gap:4px"><input type="checkbox" id="keepEdits" style="width:auto" checked> keep my edits</label>
+          <button class="primary" id="genBtn">Generate roster</button>
+        </div>
+        <div id="rFacts" class="row" style="margin-top:10px"></div>
+      </div>
+      <div id="rosterArea" class="hidden">
+        <div class="card">
+          <div class="row"><h2 class="grow" style="margin:0">AI review</h2><button id="reviewBtn">Ask Claude to review</button></div>
+          <div id="review" class="muted" style="margin-top:8px">No review yet.</div>
+        </div>
+        <div class="card" id="errCard"></div>
+        <div class="card">
+          <h2>Roster</h2>
+          <p class="muted">Orange cells are flagged in the AI review; hover to read why.</p>
+          <div class="tbl-wrap" id="rosterGrid"></div>
+        </div>
+        <div class="card">
+          <h2>Quick edit</h2>
+          <div class="row">
+            <select id="eDay" style="width:110px"></select>
+            <select id="eName" style="width:160px"></select>
+            <select id="eShift" style="width:220px"></select>
+            <input id="eReason" class="grow" placeholder="Reason (optional)" style="width:auto">
+            <button id="eBtn">Apply</button>
+          </div>
+          <p class="muted">Or ask the Roster Helper, e.g. "swap Aida's night on 11th with Jessica".</p>
+        </div>
+        <div class="card"><h2>Counts per EP</h2><div class="tbl-wrap" id="stats"></div></div>
+        <div class="card"><h2>Wishes not met</h2><div id="unmet"></div></div>
+        <div class="card row">
+          <div class="grow muted">Publishing writes the roster to the "Roster YYYY-MM" tab in the Google Sheet and shows it to all EPs.</div>
+          <button class="primary" id="pubBtn">Publish roster</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bot -->
+    <section id="tab-bot" class="hidden">
+      <div class="card">
+        <h2>Roster Helper</h2>
+        <p class="muted">Ask questions or tell it what to change. It can explain the roster, edit it, add locks for the next run, change rules and staff settings, and re-run the optimiser. Every change is logged in the Sheet.</p>
+        <div id="sugg"></div>
+        <div class="bot">
+          <div class="log" id="log"></div>
+          <form id="botForm"><textarea id="botIn" class="grow" placeholder="e.g. Kenapa Ibrahim tak dapat night 22hb?"></textarea><button class="primary" id="botBtn">Send</button></form>
+        </div>
+        <div class="row" style="margin-top:8px"><button class="ghost" id="botClear">New conversation</button></div>
+      </div>
+    </section>
+
+    <!-- Staff & rules -->
+    <section id="tab-staff" class="hidden">
+      <div class="card">
+        <h2>Staff</h2>
+        <p class="muted">Groups: A consultant (no nights) · B senior · C non-gazette · C+ gazette. Changes save when you leave a field.</p>
+        <div class="tbl-wrap" id="staffTbl"></div>
+        <div class="row" style="margin-top:10px">
+          <input id="newName" placeholder="New EP name" style="width:180px">
+          <select id="newGroup" style="width:90px"><option>C+</option><option>C</option><option>B</option><option>A</option></select>
+          <button id="addStaff">Add EP</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Rules</h2>
+        <div id="rulesView"></div>
+        <details style="margin-top:10px"><summary>Edit rules as JSON (advanced)</summary>
+          <textarea id="cfgJson" style="min-height:300px;font-family:monospace;font-size:12px"></textarea>
+          <div class="row" style="margin-top:8px"><button id="saveCfg">Save rules</button></div>
+        </details>
+      </div>
+    </section>
+  </div>
+</main>
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/admin.js"></script>
+</body>
+</html>
