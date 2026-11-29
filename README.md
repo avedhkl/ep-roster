@@ -29,7 +29,7 @@ The optimiser itself stays rule-based, so the same requests always give a roster
 
 ### 2. Google Sheet and Apps Script (signed in as avedhkl@moh.gov.my)
 1. Create a new Google Sheet named **EP Roster DB**.
-2. **Extensions → Apps Script.** Create one script file for each file in `apps-script/` (`Code`, `Data`, `Api`, `Rules`, `AI`, `Publish`, `Setup`) and paste in its contents.
+2. **Extensions → Apps Script.** Delete what's in `Code.gs` and paste the whole of `apps-script/ALL_IN_ONE.gs` (the separate files in that folder are the same code split up, for editing).
 3. **Project Settings → tick "Show appsscript.json"**, then replace that file's contents with `apps-script/appsscript.json`.
 4. Select the `setup` function and click **Run**, then approve the permissions. Open **Execution log** and copy the `SOLVER_KEY` it prints.
 5. **Project Settings → Script Properties**, add:
