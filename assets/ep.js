@@ -83,9 +83,12 @@ function renderCal() {
   m.days.forEach(di => {
     const r = S.days[di.day];
     const cls = ['day', di.weekend ? 'we' : '', di.ph ? 'ph' : ''].join(' ');
+    const counts = (m.wish_counts || {})[di.day];
+    const countsTxt = counts ? Object.keys(counts).map(c => `${c}×${counts[c]}`).join(' ') : '';
     h += `<button class="${cls}" data-day="${di.day}" ${S.locked ? 'disabled' : ''}>
       <span class="n">${di.day}${di.ph ? ' <span class="ph-tag">PH</span>' : ''}</span>
       ${r ? `<span class="chip k-${KIND(r.code)}">${esc(r.code)}</span>${r.note ? `<span class="note">${esc(r.note)}</span>` : ''}` : ''}
+      ${countsTxt ? `<span class="counts" title="Others already asked: ${esc(countsTxt)}">${esc(countsTxt)}</span>` : ''}
     </button>`;
   });
   $('#cal').innerHTML = h;

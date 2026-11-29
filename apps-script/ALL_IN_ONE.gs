@@ -393,7 +393,26 @@ function apiMonthInfo_(b, user) {
   meta.codes = CODES;
   meta.default_month = defaultMonth_();
   meta.roster_status = (readRoster_(month) || {}).status || '';
+  meta.wish_counts = wishCounts_(month, user.name);
   return meta;
+}
+
+/** How many other active EPs already asked for each wish code (ON, OC, AM...), per day.
+    Counts only — never names or notes — so people can space out requests like ON/OC without
+    seeing each other's leave or private notes. */
+function wishCounts_(month, exceptName) {
+  var reqs = readRequests_(month), out = {};
+  Object.keys(reqs).forEach(function (name) {
+    if (name === exceptName) return;
+    var days = reqs[name].days || {};
+    Object.keys(days).forEach(function (d) {
+      var code = days[d].code;
+      if (!CODE_SET[code] || CODE_SET[code].kind !== 'wish') return;
+      out[d] = out[d] || {};
+      out[d][code] = (out[d][code] || 0) + 1;
+    });
+  });
+  return out;
 }
 
 function apiMyRequests_(b, user) {
