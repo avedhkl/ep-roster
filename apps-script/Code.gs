@@ -55,6 +55,8 @@ function routes_() {
   'publish': { role: 'admin', fn: apiPublish_ },
   'botChat': { role: 'admin', fn: apiBotChat_ },
   'saveRequestsFor': { role: 'admin', fn: apiSaveRequestsFor_ },
+  'importSheetTabs': { role: 'admin', fn: apiImportSheetTabs_ },
+  'importFromSheet': { role: 'admin', fn: apiImportFromSheet_ },
   // GitHub Action
   'solverInput': { role: 'solver', fn: apiSolverInput_ },
   'solverResult': { role: 'solver', fn: apiSolverResult_ }

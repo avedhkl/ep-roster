@@ -39,6 +39,18 @@
     <section id="tab-requests">
       <div class="card"><div id="subSummary"></div></div>
       <div class="card">
+        <h2>Import from old sheet</h2>
+        <p class="muted">While some EPs still write requests into the old "EP HKL ROSTER REQ 2" Google Sheet instead of this app, pull that month's tab in here. It reads each person's free-text cells the same way the "type your request" box does, and only touches people who haven't already submitted here (unless you tick overwrite).</p>
+        <div class="row">
+          <input id="importSheetUrl" class="grow" placeholder="Sheet URL or ID" style="min-width:260px">
+          <button id="importLoadTabs">Load tabs</button>
+          <select id="importTab" style="width:160px" disabled><option value="">— load tabs first —</option></select>
+          <label class="row" style="margin:0"><input type="checkbox" id="importOverwrite" style="width:auto">overwrite already-submitted</label>
+          <button class="primary" id="importGo" disabled>Import</button>
+        </div>
+        <div id="importResult" style="margin-top:10px"></div>
+      </div>
+      <div class="card">
         <h2>All requests</h2>
         <p class="muted">Click a cell to add or change a request on behalf of an EP.</p>
         <div class="tbl-wrap" id="matrix"></div>

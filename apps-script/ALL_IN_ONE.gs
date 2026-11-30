@@ -58,6 +58,8 @@ function routes_() {
   'publish': { role: 'admin', fn: apiPublish_ },
   'botChat': { role: 'admin', fn: apiBotChat_ },
   'saveRequestsFor': { role: 'admin', fn: apiSaveRequestsFor_ },
+  'importSheetTabs': { role: 'admin', fn: apiImportSheetTabs_ },
+  'importFromSheet': { role: 'admin', fn: apiImportFromSheet_ },
   // GitHub Action
   'solverInput': { role: 'solver', fn: apiSolverInput_ },
   'solverResult': { role: 'solver', fn: apiSolverResult_ }
@@ -470,7 +472,7 @@ function apiSaveMonth_(b, user) {
   return monthMeta_(b.month);
 }
 
-function apiGetConfig_() { return { config: getConfig_(), staff: readStaff_() }; }
+function apiGetConfig_() { return { config: getConfig_(), staff: readStaff_(), import_sheet_id: setting_('import_sheet_id', '') }; }
 
 function apiSaveConfig_(b, user) {
   saveConfig_(b.config, user.name, b.reason || 'edited in console');
@@ -501,6 +503,80 @@ function apiSaveRequestsFor_(b, user) {
   // roster maker entering / correcting requests on behalf of an EP (allowed after deadline)
   var days = saveRequests_(b.month, b.name, b.days, b.note, user.name);
   return { saved: Object.keys(days).length };
+}
+
+// ---------- import requests from the old free-text sheet ----------
+/** Accepts a bare spreadsheet ID or a full Google Sheets URL. */
+function extractSheetId_(s) {
+  s = String(s || '').trim();
+  var m = s.match(/\/d\/([a-zA-Z0-9_-]{20,})/);
+  return m ? m[1] : s;
+}
+
+function apiImportSheetTabs_(b, user) {
+  var id = extractSheetId_(b.sheetId);
+  if (!id) throw new Error('Paste the sheet URL or ID first');
+  setSetting_('import_sheet_id', id);
+  var ss;
+  try { ss = SpreadsheetApp.openById(id); }
+  catch (e) { throw new Error('Cannot open that sheet. Check the link, and that it is shared with ' + Session.getEffectiveUser().getEmail() + '.'); }
+  log_(user.name, 'import-tabs', id);
+  return { tabs: ss.getSheets().map(function (s) { return s.getName(); }) };
+}
+
+/** Pulls free-text per-day cells from a tab of the old "EP HKL ROSTER REQ 2"-style sheet (name in column A,
+    day numbers across the header row, one free-text cell per day) and runs them through the same AI reader
+    the EP page uses, so the result is exactly what that person would get from typing it themselves. */
+function apiImportFromSheet_(b, user) {
+  var month = b.month, id = extractSheetId_(b.sheetId), tabName = String(b.tabName || '');
+  if (!id || !tabName) throw new Error('Pick a sheet and a tab first');
+  setSetting_('import_sheet_id', id);
+  var meta = monthMeta_(month);
+  var ss = SpreadsheetApp.openById(id);
+  var sh = ss.getSheetByName(tabName);
+  if (!sh) throw new Error('No tab named ' + tabName);
+  var rows = sh.getDataRange().getValues();
+  if (!rows.length) throw new Error('That tab is empty');
+  var header = rows[0];
+  // day columns: header cells that start with a number from 1..ndays, in order, stopping at the first that doesn't
+  var dayCols = []; // [{col, day}]
+  for (var c = 1; c < header.length; c++) {
+    var m = String(header[c] || '').trim().match(/^(\d+)/);
+    var day = m ? Number(m[1]) : null;
+    if (day && day >= 1 && day <= meta.ndays && day === dayCols.length + 1) dayCols.push({ col: c, day: day });
+    else if (dayCols.length) break; // ran past the day columns into trailing helper columns
+  }
+  if (!dayCols.length) throw new Error('Could not find day columns (1..' + meta.ndays + ') in the header row of ' + tabName);
+  var staffByLower = {};
+  readStaff_().forEach(function (s) { if (s.active) staffByLower[s.name.toLowerCase()] = s.name; });
+  var existing = readRequests_(month);
+  var result = { imported: [], skipped_no_match: [], skipped_existing: [], errors: [], questions: [] };
+  for (var r = 1; r < rows.length; r++) {
+    var rawName = String(rows[r][0] || '').trim();
+    if (!rawName) continue;
+    var name = staffByLower[rawName.toLowerCase()];
+    if (!name) { result.skipped_no_match.push(rawName); continue; }
+    if (existing[name] && !b.overwrite) { result.skipped_existing.push(name); continue; }
+    var lines = [];
+    dayCols.forEach(function (dc) {
+      var v = String(rows[r][dc.col] || '').trim();
+      if (v) lines.push(dc.day + ': ' + v);
+    });
+    if (!lines.length) continue; // nothing written for this person this month
+    try {
+      var out = aiParseRequest_(lines.join('\n'), meta, name);
+      var days = {};
+      (out.days || []).forEach(function (d) { days[d.day] = { code: d.code, note: d.note || '' }; });
+      saveRequests_(month, name, days, '', user.name + ' (import)');
+      result.imported.push({ name: name, days: Object.keys(days).length });
+      if ((out.questions || []).length) result.questions.push({ name: name, questions: out.questions });
+    } catch (e) {
+      result.errors.push({ name: name, error: String(e.message || e) });
+    }
+  }
+  log_(user.name, 'import', month + ' ' + tabName + ': ' + result.imported.length + ' imported, ' +
+    result.skipped_no_match.length + ' no match, ' + result.skipped_existing.length + ' already submitted, ' + result.errors.length + ' errors');
+  return result;
 }
 
 function apiGenerate_(b, user) {

@@ -37,6 +37,10 @@ const spreadsheet = {
   deleteSheet: s => { book.sheets = book.sheets.filter(x => x !== s); },
   getUrl: () => 'https://docs.google.com/spreadsheets/d/TEST'
 };
+// A second, separate spreadsheet standing in for the old free-text "EP HKL ROSTER REQ 2" sheet,
+// reachable only via SpreadsheetApp.openById (not the bound one), to test the sheet-import feature.
+const extBooks = {}; // id -> { sheets: [Sheet,...] }
+function extBook(id) { return extBooks[id] || (extBooks[id] = { sheets: [] }); }
 const props = {};
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -107,7 +111,15 @@ function fakeClaude(body) {
 }
 
 const ctx = {
-  SpreadsheetApp: { getActiveSpreadsheet: () => spreadsheet, BorderStyle: { SOLID: 'SOLID' } },
+  SpreadsheetApp: {
+    getActiveSpreadsheet: () => spreadsheet, BorderStyle: { SOLID: 'SOLID' },
+    openById: id => {
+      const b = extBooks[id];
+      if (!b) throw new Error('No such spreadsheet (fake): ' + id);
+      return { getSheetByName: n => b.sheets.find(s => s.name === n) || null, getSheets: () => b.sheets.map(s => ({ getName: () => s.name })) };
+    }
+  },
+  Session: { getEffectiveUser: () => ({ getEmail: () => 'avedhkl@moh.gov.my' }) },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
   LockService: { getScriptLock: () => ({ waitLock() { }, releaseLock() { } }) },
   ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
@@ -142,6 +154,22 @@ vm.runInContext(`writeStaffField_('Zuhailah', {pin: '1111'}); writeStaffField_('
   vm.runInContext(`apiSolverResult_({ month: '2026-12', result: __seedResult });
     apiPublish_({ month: '2026-12' }, { name: 'Zuhailah' });`, ctx);
   fs.unlinkSync(inFile); fs.unlinkSync(outFile);
+}
+
+// A fake "old free-text sheet" (standing in for EP HKL ROSTER REQ 2), for testing importFromSheet.
+// Known test id: FAKE_EXT_SHEET_ID, tab "Jan 2027". Jessica already has a real Jan 2027 request saved,
+// so the import should skip her (already submitted) unless overwrite is set; "Ghost Person" has no match.
+const EXT_SHEET_ID = 'FAKE_EXT_SHEET_ID';
+{
+  const b = extBook(EXT_SHEET_ID);
+  const tab = new Sheet('Jan 2027', 1); b.sheets.push(tab);
+  tab.set(1, 1, ' Jan- 2027');
+  for (let d = 1; d <= 31; d++) tab.set(1, 1 + d, d === 1 ? '1 (new year)' : String(d));
+  tab.set(1, 33, ' Jan-27'); tab.set(1, 34, 'Reason for request');
+  tab.set(2, 1, 'Aida'); tab.set(2, 8, 'AL Sri Lanka'); tab.set(2, 16, 'nak night');
+  tab.set(3, 1, 'Jessica'); tab.set(3, 8, 'x');
+  tab.set(4, 1, 'Ghost Person'); tab.set(4, 8, 'AL');
+  vm.runInContext(`saveRequests_('2027-01', 'Jessica', { 3: { code: 'AL', note: '' } }, '', 'seed');`, ctx);
 }
 
 // ---------- HTTP ----------

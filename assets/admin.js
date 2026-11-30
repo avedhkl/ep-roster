@@ -29,7 +29,10 @@ async function boot() {
   $('#addGroup').onclick = addGroup;
   $('#applyCfgJson').onclick = applyCfgJson;
   $('#saveCfg').onclick = () => busy($('#saveCfg'), saveCfg);
+  $('#importLoadTabs').onclick = () => busy($('#importLoadTabs'), loadImportTabs);
+  $('#importGo').onclick = () => busy($('#importGo'), runImport);
   try { A.bot = JSON.parse(sessionStorage.getItem('epr_bot') || '[]'); } catch (e) { A.bot = []; }
+  try { const c = await api('getConfig'); A.cfg = c.config; $('#importSheetUrl').value = c.import_sheet_id || ''; } catch (e) { }
   await load(null);
 }
 
@@ -93,6 +96,39 @@ async function editRequestFor(name, day) {
     await api('saveRequestsFor', { month: A.month, name, days, note: (A.ov.requests[name] || {}).note || '' });
     toast('Saved'); await load(A.month);
   } catch (e) { toast(e.message, 4000); }
+}
+
+// ---------- Import from old sheet ----------
+async function loadImportTabs() {
+  const sheetId = $('#importSheetUrl').value.trim();
+  if (!sheetId) return toast('Paste the sheet URL or ID first');
+  const r = await api('importSheetTabs', { sheetId });
+  $('#importTab').innerHTML = r.tabs.map(t => `<option>${esc(t)}</option>`).join('');
+  $('#importTab').disabled = false; $('#importGo').disabled = false;
+  toast('Loaded ' + r.tabs.length + ' tabs — pick the one for ' + monthLabel(A.month));
+}
+
+async function runImport() {
+  const sheetId = $('#importSheetUrl').value.trim(), tabName = $('#importTab').value;
+  if (!sheetId || !tabName) return toast('Load tabs and pick one first');
+  if (!confirm(`Import requests for ${monthLabel(A.month)} from "${tabName}"? This reads each person's cells through the AI reader, the same as if they typed it themselves — it can take a minute for a full sheet.`)) return;
+  const r = await api('importFromSheet', { month: A.month, sheetId, tabName, overwrite: $('#importOverwrite').checked });
+  renderImportResult(r);
+  await load(A.month);
+}
+
+function renderImportResult(r) {
+  const parts = [`<b>${r.imported.length}</b> imported`];
+  if (r.skipped_existing.length) parts.push(`<b>${r.skipped_existing.length}</b> already submitted (skipped)`);
+  if (r.skipped_no_match.length) parts.push(`<b>${r.skipped_no_match.length}</b> no matching EP`);
+  if (r.errors.length) parts.push(`<b>${r.errors.length}</b> errors`);
+  let h = `<p>${parts.join(', ')}.</p>`;
+  if (r.imported.length) h += `<p class="muted">Imported: ${r.imported.map(x => esc(x.name) + ' (' + x.days + ' days)').join(', ')}</p>`;
+  if (r.skipped_no_match.length) h += `<p class="muted">No matching active EP for: ${r.skipped_no_match.map(esc).join(', ')}</p>`;
+  if (r.skipped_existing.length) h += `<p class="muted">Already submitted here, left alone (tick "overwrite" above to replace): ${r.skipped_existing.map(esc).join(', ')}</p>`;
+  if (r.errors.length) h += '<ul>' + r.errors.map(e => `<li class="stat-bad">${esc(e.name)}: ${esc(e.error)}</li>`).join('') + '</ul>';
+  if (r.questions.length) h += '<p><b>Worth checking:</b></p><ul>' + r.questions.map(q => `<li>${esc(q.name)} — ${q.questions.map(esc).join('; ')}</li>`).join('') + '</ul>';
+  $('#importResult').innerHTML = h;
 }
 
 // ---------- Month setup ----------
