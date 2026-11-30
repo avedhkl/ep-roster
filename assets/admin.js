@@ -26,6 +26,8 @@ async function boot() {
   $('#botIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendBot(); } });
   $('#botClear').onclick = () => { A.bot = []; saveBot(); renderBot(); };
   $('#addStaff').onclick = () => busy($('#addStaff'), addStaff);
+  $('#addGroup').onclick = addGroup;
+  $('#applyCfgJson').onclick = applyCfgJson;
   $('#saveCfg').onclick = () => busy($('#saveCfg'), saveCfg);
   try { A.bot = JSON.parse(sessionStorage.getItem('epr_bot') || '[]'); } catch (e) { A.bot = []; }
   await load(null);
@@ -288,13 +290,7 @@ async function loadStaff() {
     if (!confirm('Give ' + name + ' a new PIN?')) return;
     await api('saveStaff', { staff: { name, reset_pin: true } }); loadStaff();
   });
-  const G = r.config.groups;
-  $('#rulesView').innerHTML = '<table><thead><tr><th>Group</th><th>Nights</th><th>Total calls</th><th>Weekend 1st call</th><th>Weekend 2nd call</th><th>Friday rule</th></tr></thead><tbody>' +
-    Object.keys(G).map(g => { const x = G[g]; const rng = v => v ? v.join('–') : '—';
-      return `<tr><td><b>${g}</b> ${esc(x.label || '')}</td><td>${x.can_night ? rng(x.night) : 'none'}</td><td>${rng(x.calls_total)}</td><td>${x.can_weday ? rng(x.weekend_day) : 'no'}</td><td>${x.can_oc ? rng(x.weekend_oncall) : 'no'}</td>
-      <td>${x.fri_night_required ? 'must do ' + x.fri_night_required + ' Friday night' : x.fri_night_cuts_weekend ? 'Friday night → only 1 weekend call' : '—'}</td></tr>`; }).join('') +
-    `</tbody></table><p class="muted">Daily cover: AM ${r.config.coverage.weekday_am_total.join('–')}, PM ${r.config.coverage.weekday_pm_total.join('–')}, night ${r.config.coverage.night.join('–')}, weekend first call ${r.config.coverage.weekend_day.join('–')}, weekend second call ${r.config.coverage.weekend_oncall.join('–')}. Non-consultant PM: ${r.config.pm_per_week_max_nonconsultant}/week where possible.</p>`;
-  $('#cfgJson').value = JSON.stringify(r.config, null, 2);
+  renderRulesForm();
 }
 
 async function addStaff() {
@@ -304,9 +300,157 @@ async function addStaff() {
   $('#newName').value = ''; toast('Added ' + name); loadStaff();
 }
 
-async function saveCfg() {
+// ---------- Rules form (edits A.cfg in place; JSON advanced box is just another way to load into it) ----------
+const COV_ROWS = [
+  ['AM total', ['weekday_am_total']], ['AM Resus 1', ['weekday_am', 'R1']], ['AM Resus 2', ['weekday_am', 'R2']],
+  ['AM Iso 1 & 2', ['weekday_am', 'ISO12']], ['AM Iso 3 / Obs / Decont', ['weekday_am', 'ISO3']], ['AM First Call', ['weekday_am', 'FC']],
+  ['PM total', ['weekday_pm_total']], ['PM Resus 1', ['weekday_pm', 'R1']], ['PM Resus 2', ['weekday_pm', 'R2']],
+  ['PM Iso 1 & 2', ['weekday_pm', 'ISO12']], ['PM Second Call', ['weekday_pm', 'SC']],
+  ['Night', ['night']], ['Weekend/PH first call', ['weekend_day']], ['Weekend/PH second call', ['weekend_oncall']]
+];
+
+function getPath(o, path) { return path.reduce((x, k) => (x || {})[k], o); }
+function setPath(o, path, v) { let x = o; for (let i = 0; i < path.length - 1; i++) x = x[path[i]] = x[path[i]] || {}; x[path[path.length - 1]] = v; }
+
+function syncJson() { $('#cfgJson').value = JSON.stringify(A.cfg, null, 2); }
+
+function rangeInputs(dataAttr, pathKey, val, width) {
+  return `<input type="number" min="0" data-${dataAttr}="${pathKey}.0" value="${val[0]}" style="width:${width}px;display:inline-block">
+    – <input type="number" min="0" data-${dataAttr}="${pathKey}.1" value="${val[1]}" style="width:${width}px;display:inline-block">`;
+}
+
+function renderRulesForm() {
+  const cfg = A.cfg;
+  $('#covTbl').innerHTML = '<table><thead><tr><th>Shift</th><th>Range</th></tr></thead><tbody>' +
+    COV_ROWS.map(([label, path]) => `<tr><td>${esc(label)}</td><td class="num">${rangeInputs('cov', path.join('.'), getPath(cfg.coverage, path), 40)}</td></tr>`).join('') +
+    '</tbody></table>';
+  $$('#covTbl [data-cov]').forEach(el => el.onchange = () => {
+    const [pathStr, idx] = [el.dataset.cov.slice(0, el.dataset.cov.lastIndexOf('.')), Number(el.dataset.cov.slice(el.dataset.cov.lastIndexOf('.') + 1))];
+    const path = pathStr.split('.'), v = getPath(cfg.coverage, path).slice();
+    v[idx] = Math.max(0, Number(el.value) || 0);
+    setPath(cfg.coverage, path, v);
+    syncJson();
+  });
+  $('#pmSoft').value = cfg.pm_per_week_max_nonconsultant;
+  $('#pmHard').value = cfg.pm_per_week_hard_max;
+  $('#pmSoft').onchange = () => { cfg.pm_per_week_max_nonconsultant = Math.max(0, Number($('#pmSoft').value) || 0); syncJson(); };
+  $('#pmHard').onchange = () => { cfg.pm_per_week_hard_max = Math.max(0, Number($('#pmHard').value) || 0); syncJson(); };
+  renderGroupsTable();
+  syncJson();
+}
+
+function renderGroupsTable() {
+  const cfg = A.cfg, G = cfg.groups;
+  let h = '<table><thead><tr><th>Group</th><th>Label</th><th>Nights</th><th>Weekend 1st call</th><th>Weekend 2nd call</th><th>Total calls</th><th>Friday rule</th><th></th></tr></thead><tbody>';
+  Object.keys(G).forEach(g => {
+    const x = G[g];
+    const friMode = x.fri_night_required ? 'required' : x.fri_night_cuts_weekend ? 'cuts' : 'none';
+    h += `<tr data-group="${esc(g)}">
+      <td><b>${esc(g)}</b></td>
+      <td><input data-gf="label" value="${esc(x.label || '')}" style="min-width:140px"></td>
+      <td class="num"><span class="row" style="margin:0;justify-content:center;flex-wrap:nowrap">
+        <label style="margin:0;font-size:11px;display:flex;align-items:center;gap:2px"><input type="checkbox" data-gf="can_night" ${x.can_night ? 'checked' : ''} style="width:auto">can</label>
+        <span style="display:${x.night ? 'inline' : 'none'}">${rangeInputs('gf', 'night', x.night || [0, 0], 36)}</span>
+        <label style="margin:0;font-size:11px;display:flex;align-items:center;gap:2px"><input type="checkbox" data-gf-has="night" ${x.night ? 'checked' : ''} style="width:auto">quota</label>
+      </span></td>
+      <td class="num">${groupFlagRangeCell(g, x, 'can_weday', 'weekend_day')}</td>
+      <td class="num">${groupFlagRangeCell(g, x, 'can_oc', 'weekend_oncall')}</td>
+      <td class="num"><span class="row" style="margin:0;justify-content:center;flex-wrap:nowrap">
+        <span style="display:${x.calls_total ? 'inline' : 'none'}">${rangeInputs('gf', 'calls_total', x.calls_total || [0, 0], 36)}</span>
+        <label style="margin:0;font-size:11px;display:flex;align-items:center;gap:2px"><input type="checkbox" data-gf-has="calls_total" ${x.calls_total ? 'checked' : ''} style="width:auto">quota</label>
+      </span></td>
+      <td><select data-gf="fri_mode" style="width:auto;display:inline-block">
+          <option value="none" ${friMode === 'none' ? 'selected' : ''}>—</option>
+          <option value="cuts" ${friMode === 'cuts' ? 'selected' : ''}>Fri night → only 1 weekend call</option>
+          <option value="required" ${friMode === 'required' ? 'selected' : ''}>Must do N Fri nights</option>
+        </select>
+        <input type="number" min="1" data-gf="fri_night_required" value="${x.fri_night_required || 1}" style="width:46px;display:${friMode === 'required' ? 'inline-block' : 'none'}"></td>
+      <td><button data-rmgroup style="padding:2px 6px;font-size:11px">remove</button></td>
+    </tr>`;
+  });
+  $('#groupsTbl').innerHTML = h + '</tbody></table>';
+  wireGroupInputs();
+}
+
+/** A range tied 1:1 to an ability flag (weekend_day<->can_weday, weekend_oncall<->can_oc): the key only
+    exists in config when the flag is on, matching how the solver reads them (apps-script/solver both
+    check "key in g" AND the flag). */
+function groupFlagRangeCell(g, x, flagKey, rangeKey) {
+  const on = !!x[flagKey];
+  return `<label class="row" style="margin:0;justify-content:center;flex-wrap:nowrap">
+    <input type="checkbox" data-gf="${flagKey}" ${on ? 'checked' : ''} style="width:auto">
+    <span data-range-wrap="${rangeKey}" style="display:${on ? 'inline' : 'none'}">${rangeInputs('gf', rangeKey, x[rangeKey] || [0, 0], 36)}</span>
+  </label>`;
+}
+
+function wireGroupInputs() {
+  $$('#groupsTbl tr[data-group]').forEach(tr => {
+    const g = tr.dataset.group, x = A.cfg.groups[g];
+    $$('input[data-gf], select[data-gf]', tr).forEach(el => el.onchange = () => {
+      const f = el.dataset.gf;
+      if (f === 'label') { x.label = el.value; syncJson(); return; }
+      if (f === 'can_night') { x.can_night = el.checked; syncJson(); return; }
+      if (f === 'can_weday' || f === 'can_oc') {
+        x[f] = el.checked;
+        const rangeKey = f === 'can_weday' ? 'weekend_day' : 'weekend_oncall';
+        if (el.checked) x[rangeKey] = x[rangeKey] || [0, 0]; else delete x[rangeKey];
+        renderGroupsTable(); syncJson(); return;
+      }
+      if (f === 'fri_mode') {
+        if (el.value === 'none') { delete x.fri_night_required; delete x.fri_night_cuts_weekend; }
+        else if (el.value === 'cuts') { delete x.fri_night_required; x.fri_night_cuts_weekend = true; }
+        else { delete x.fri_night_cuts_weekend; x.fri_night_required = x.fri_night_required || 1; }
+        renderGroupsTable(); syncJson(); return;
+      }
+      if (f === 'fri_night_required') { x.fri_night_required = Math.max(1, Number(el.value) || 1); syncJson(); return; }
+      if (f.includes('.')) {
+        const [rangeKey, idxS] = [f.slice(0, f.lastIndexOf('.')), Number(f.slice(f.lastIndexOf('.') + 1))];
+        const v = (x[rangeKey] || [0, 0]).slice();
+        v[Number(idxS)] = Math.max(0, Number(el.value) || 0);
+        x[rangeKey] = v;
+        syncJson();
+      }
+    });
+    ['night', 'calls_total'].forEach(key => {
+      const hasEl = $(`input[data-gf-has="${key}"]`, tr);
+      if (!hasEl) return;
+      hasEl.onchange = () => {
+        if (hasEl.checked) { x[key] = x[key] || [0, 0]; toast('Quota added at 0–0 — set real numbers below before saving', 4000); }
+        else delete x[key];
+        renderGroupsTable(); syncJson();
+      };
+    });
+    const rm = $('[data-rmgroup]', tr);
+    if (rm) rm.onclick = () => {
+      const inUse = (A.ov && A.ov.staff || []).some(s => s.group === g);
+      if (inUse) return toast('Cannot remove group ' + g + ': some staff are still assigned to it.', 4000);
+      if (!confirm('Remove group ' + g + '? This only takes effect after you click Save rules.')) return;
+      delete A.cfg.groups[g];
+      renderGroupsTable(); syncJson();
+    };
+  });
+}
+
+function addGroup() {
+  const key = $('#newGroupKey').value.trim();
+  if (!key) return toast('Type a group key, e.g. D');
+  if (A.cfg.groups[key]) return toast('Group ' + key + ' already exists');
+  A.cfg.groups[key] = { label: '', can_night: false, can_oc: false, can_weday: false, calls_total: [0, 0] };
+  $('#newGroupKey').value = '';
+  renderGroupsTable(); syncJson();
+  toast('Added group ' + key + ' — set its quotas, then Save rules');
+}
+
+function applyCfgJson() {
   let cfg;
   try { cfg = JSON.parse($('#cfgJson').value); } catch (e) { return toast('That is not valid JSON'); }
-  await api('saveConfig', { config: cfg, reason: 'edited JSON in console' });
+  if (!cfg.coverage || !cfg.groups) return toast('Config must have coverage and groups');
+  A.cfg = cfg;
+  renderRulesForm();
+  toast('Applied — review the form above, then Save rules');
+}
+
+async function saveCfg() {
+  await api('saveConfig', { config: A.cfg, reason: 'edited in console' });
   toast('Rules saved'); loadStaff();
 }

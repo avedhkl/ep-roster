@@ -130,10 +130,25 @@
       </div>
       <div class="card">
         <h2>Rules</h2>
-        <div id="rulesView"></div>
-        <details style="margin-top:10px"><summary>Edit rules as JSON (advanced)</summary>
+        <p class="muted">These are the rules the roster optimiser follows. Changes here apply the next time you Generate — they don't change an already-generated draft.</p>
+        <h3 style="font-size:14px;margin:4px 0 6px">Daily coverage (min–max headcount)</h3>
+        <div class="tbl-wrap" id="covTbl"></div>
+        <div class="row" style="margin-top:10px">
+          <label style="margin:0">Non-consultant PM per week (soft target) <input type="number" min="0" id="pmSoft" style="width:60px;display:inline-block"></label>
+          <label style="margin:0">Hard max per week <input type="number" min="0" id="pmHard" style="width:60px;display:inline-block"></label>
+        </div>
+        <h3 style="font-size:14px;margin:16px 0 6px">Groups</h3>
+        <div class="tbl-wrap" id="groupsTbl"></div>
+        <div class="row" style="margin-top:10px">
+          <input id="newGroupKey" placeholder="New group key, e.g. D" style="width:160px">
+          <button id="addGroup">Add group</button>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="primary" id="saveCfg">Save rules</button>
+        </div>
+        <details style="margin-top:14px"><summary>Edit rules as JSON (advanced — wish weights, post restrictions, anything not above)</summary>
           <textarea id="cfgJson" style="min-height:300px;font-family:monospace;font-size:12px"></textarea>
-          <div class="row" style="margin-top:8px"><button id="saveCfg">Save rules</button></div>
+          <div class="row" style="margin-top:8px"><button id="applyCfgJson">Apply JSON above to the form</button></div>
         </details>
       </div>
     </section>
