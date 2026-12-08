@@ -12,10 +12,13 @@ async function init() {
 
 async function showLogin() {
   $('#loginView').classList.remove('hidden');
+  const fill = names => { const keep = $('#name').value; $('#name').innerHTML = '<option value="">Select your name</option>' + names.map(n => `<option>${esc(n)}</option>`).join(''); if (keep) $('#name').value = keep; };
+  try { const c = JSON.parse(localStorage.getItem('epr_names') || 'null'); if (c) fill(c); } catch (e) { }
   try {
     const names = await api('staffNames');
-    $('#name').innerHTML = '<option value="">Select your name</option>' + names.map(n => `<option>${esc(n)}</option>`).join('');
-  } catch (e) { $('#name').innerHTML = '<option value="">Cannot load names</option>'; toast(e.message, 5000); }
+    try { localStorage.setItem('epr_names', JSON.stringify(names)); } catch (e) { }
+    fill(names);
+  } catch (e) { if ($('#name').options.length < 3) $('#name').innerHTML = '<option value="">Cannot load names</option>'; toast(e.message, 5000); }
   $('#loginBtn').onclick = () => busy($('#loginBtn'), async () => {
     const r = await api('login', { name: $('#name').value, pin: $('#pin').value });
     Store.token = r.token; Store.user = r;

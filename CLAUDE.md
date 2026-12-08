@@ -54,10 +54,18 @@ Monthly Emergency Physician (EP) shift roster for ETD HKL.
 - "Friday night" = a weekday night before a weekend or PH.
 - These came from studying the Jan–Nov 2026 rosters plus the roster maker's rules. December 2026 trial: OPTIMAL in about 15 s, 0 hard errors, 111/114 wishes met. The 3 misses were real clashes: 4 people asked for the 22 Dec night (max 3); Liana's 24/25 Dec requests clash through post-call.
 
+## Added after launch (Dec 2026)
+- **Old-sheet import** (Requests tab): simple cells are read by `quickCode_`, free text goes to Claude in batches of 8 (`callClaudeJson_`, plain JSON, no tools). There is a time guard, and `nameMatcher_` handles aliases (Settings `import_aliases`).
+- **Questions** sheet: questions from the import are stored; the console's "Questions to check" panel calls `answerQuestion` (Claude re-reads that EP's days with the roster maker's answer) or `dismissQuestion`.
+- **Pre-roster tab**: `setOverride` fixes a cell (lock N/AM/PM/OH/WEDAY/OC) or marks it off. Fixed cells beat that day's request in the solver and validators. "Off" counts as a day off.
+- **Solver fallback**: if the month is infeasible, `run_from_api.py` re-solves with `relax=True` (no-call/course/AM-only/no-AM become heavy penalties; leave stays hard). The broken requests show as rule errors.
+- **Caching**: `rows_()` is memoised per request; Staff and Settings are also in CacheService for 5 minutes, cleared by `dirty_()` on writes and by the `onEdit` trigger on manual edits.
+- **Apps Script scopes**: full `spreadsheets` (SpreadsheetApp.openById does not accept `spreadsheets.readonly`). Never call `Session.getEffectiveUser()`; it needs a scope we don't request.
+
 ## Testing (no Google or Claude access needed)
 ```
 pip install ortools requests playwright
-TZ=Asia/Kuala_Lumpur node tests/harness.js 8787   # runs the .gs files in Node with a fake Sheet, fake Claude; "generate" launches the real solver
+ALLINONE=1 TZ=Asia/Kuala_Lumpur node tests/harness.js 8787   # ALLINONE=1 loads the exact pasted file; runs the .gs files in Node with a fake Sheet, fake Claude; "generate" launches the real solver
 python tests/ui_test.py http://localhost:8787 /tmp/shots   # headless Chrome through both pages; prints ERRORS: none when clean
 ```
 Test logins: Zuhailah 1111 (admin), Aida 3333 (EP). Sample data: `tests/sample_input_2026-12.json` (real December codes, notes anonymised). The repo is public: never commit real request notes, PINs, keys or the /exec URL's secrets.

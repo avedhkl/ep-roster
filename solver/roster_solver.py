@@ -72,7 +72,8 @@ def parse_requests(raw):
     return out
 
 
-def solve(inp, time_limit=90, workers=8):
+def solve(inp, time_limit=90, workers=8, relax=False):
+    """relax=True: no-call / course / AM-only / no-AM requests become heavy penalties instead of hard rules (leave stays hard)."""
     cfg = inp['config']
     W = dict(DEFAULT_WEIGHTS, **(cfg.get('weights') or {}))
     y, m, nd, days, ph, is_we, fri_night, weeks = month_calendar(inp['month'], inp.get('public_holidays', []))
@@ -103,6 +104,19 @@ def solve(inp, time_limit=90, workers=8):
             callb[p, d] = b
     pen = []
 
+    def block(var):  # a request-based "must not": hard normally, a heavy penalty in relaxed mode
+        if relax: pen.append((500, var))
+        else: mdl.Add(var == 0)
+
+    # cells the roster maker fixed: their own decision beats the EP's request for that day
+    locked_cells, off_cells = set(), set()
+    for o in inp.get('overrides', []) or []:
+        if o.get('name') not in S: continue
+        if o.get('kind', 'lock') == 'lock':
+            locked_cells.add((o['name'], int(o['day'])))
+        elif not o.get('shift'):
+            off_cells.add((o['name'], int(o['day'])))  # marked off by the roster maker: a day off, like leave
+
     # ---- eligibility & availability ----
     for p in names:
         g = G[S[p]['group']]
@@ -110,12 +124,16 @@ def solve(inp, time_limit=90, workers=8):
         can_weday = S[p].get('can_weday', g.get('can_weday', False))
         for d in days:
             r = req.get(p, {}).get(d, {'codes': []})['codes']
+            if (p, d) in locked_cells:
+                r = []
             shifts = WE_SHIFTS if is_we[d] else WD_SHIFTS
+            fixed = (p, d) in locked_cells  # the roster maker's fixed shift overrides group limits for this one cell
             for s in shifts:
-                if s == 'N' and not g.get('can_night'): mdl.Add(x[p, d, s] == 0)
-                if s == 'OC' and not g.get('can_oc'): mdl.Add(x[p, d, s] == 0)
-                if s == 'WEDAY' and not can_weday: mdl.Add(x[p, d, s] == 0)
-                if s in PM_POSTS and S[p].get('pm_max_month', 99) == 0: mdl.Add(x[p, d, s] == 0)
+                if not fixed:
+                    if s == 'N' and not g.get('can_night'): mdl.Add(x[p, d, s] == 0)
+                    if s == 'OC' and not g.get('can_oc'): mdl.Add(x[p, d, s] == 0)
+                    if s == 'WEDAY' and not can_weday: mdl.Add(x[p, d, s] == 0)
+                    if s in PM_POSTS and S[p].get('pm_max_month', 99) == 0: mdl.Add(x[p, d, s] == 0)
                 if only and s in POST_KEY and POST_KEY[s] not in only: mdl.Add(x[p, d, s] == 0)
                 pr = post_rules.get(s)
                 if pr and (S[p]['group'] not in pr.get('groups', []) or p in pr.get('exclude', [])):
@@ -125,18 +143,18 @@ def solve(inp, time_limit=90, workers=8):
                 for s in shifts: mdl.Add(x[p, d, s] == 0)
             if 'NOCALL' in r:
                 for s in ('N', 'OC', 'WEDAY'):
-                    if (p, d, s) in x: mdl.Add(x[p, d, s] == 0)
+                    if (p, d, s) in x: block(x[p, d, s])
             if 'ACT' in r:
                 for s in shifts:
                     if s == 'N': pen.append((W['act_night'], x[p, d, s]))
-                    elif s != 'OH': mdl.Add(x[p, d, s] == 0)
-                if not is_we[d]: mdl.Add(x[p, d, 'OH'] == 0)
+                    elif s != 'OH': block(x[p, d, s])
+                if not is_we[d]: block(x[p, d, 'OH'])
             if 'NOAM' in r and not is_we[d]:
-                for s in AM_POSTS + ['OH']: mdl.Add(x[p, d, s] == 0)
+                for s in AM_POSTS + ['OH']: block(x[p, d, s])
             if 'AMONLY' in r:
                 for s in PM_POSTS + ['N', 'OC']:
-                    if (p, d, s) in x: mdl.Add(x[p, d, s] == 0)
-            if not is_we[d] and not ({'LEAVE', 'POST', 'ACT'} & set(r)):
+                    if (p, d, s) in x: block(x[p, d, s])
+            if not is_we[d] and not ({'LEAVE', 'POST', 'ACT'} & set(r)) and (p, d) not in off_cells:
                 prev = callb[p, d - 1] if d > 1 else 0
                 mdl.Add(sum(x[p, d, s] for s in shifts) + prev >= 1)
 
@@ -146,8 +164,14 @@ def solve(inp, time_limit=90, workers=8):
         p, d, s, kind = o['name'], int(o['day']), o.get('shift'), o.get('kind', 'lock')
         if p not in S or d not in days:
             override_notes.append(f'ignored override {o} (unknown person/day)'); continue
+        block = {'AM': AM_POSTS, 'PM': PM_POSTS}.get(s)
         if kind == 'forbid' and not s:
             for ss in (WE_SHIFTS if is_we[d] else WD_SHIFTS): mdl.Add(x[p, d, ss] == 0)
+        elif block:
+            if is_we[d]:
+                override_notes.append(f'ignored override {o} (AM/PM on a weekend/PH)'); continue
+            e = sum(x[p, d, ss] for ss in block)
+            mdl.Add(e == 1) if kind == 'lock' else mdl.Add(e == 0)
         elif (p, d, s) not in x:
             override_notes.append(f'ignored override {o} (shift not valid that day)')
         elif kind == 'lock':
@@ -289,7 +313,7 @@ def solve(inp, time_limit=90, workers=8):
     for (p, d, s), var in x.items():
         if sol.Value(var):
             assign.setdefault(str(d), []).append([s, p])
-    res = {'status': status, 'month': inp['month'], 'objective': sol.ObjectiveValue(),
+    res = {'status': status, 'month': inp['month'], 'objective': sol.ObjectiveValue(), 'relaxed': relax,
            'assign': assign,
            'wants': [{'name': p, 'day': d, 'text': t, 'code': c, 'met': bool(sol.Value(sat))} for p, d, t, c, sat in wants],
            'override_notes': override_notes}
@@ -325,6 +349,7 @@ def validate(inp, assign):
     y, m, nd, days, ph, is_we, fri, weeks = month_calendar(inp['month'], inp.get('public_holidays', []))
     S = {s['name']: s for s in inp['staff']}
     req = parse_requests(inp.get('requests'))
+    locked = {(o['name'], int(o['day'])) for o in (inp.get('overrides') or []) if o.get('kind', 'lock') == 'lock'}
     errs = []
     duty = collections.defaultdict(dict)
     for d in days:
@@ -346,7 +371,7 @@ def validate(inp, assign):
         g = S.get(p, {}).get('group')
         for d, s in dd.items():
             if s in CALLS and (d + 1) in dd: errs.append(f'{p} works on day {d+1} straight after a call')
-            codes = req.get(p, {}).get(d, {'codes': []})['codes']
+            codes = [] if (p, d) in locked else req.get(p, {}).get(d, {'codes': []})['codes']
             if 'LEAVE' in codes: errs.append(f'{p} is on leave on day {d} but rostered {s}')
             if 'NOCALL' in codes and s in ('N', 'OC', 'WEDAY'): errs.append(f'{p} asked no call on day {d} but rostered {s}')
             if s == 'N' and g == 'A': errs.append(f'{p} (consultant) rostered night on day {d}')

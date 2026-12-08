@@ -30,6 +30,7 @@
     <div class="tabs" id="tabs">
       <button class="on" data-tab="requests">Requests</button>
       <button data-tab="month">Month setup</button>
+      <button data-tab="pre">Pre-roster</button>
       <button data-tab="roster">Roster</button>
       <button data-tab="bot">Roster Helper (AI)</button>
       <button data-tab="staff">Staff &amp; rules</button>
@@ -38,6 +39,11 @@
     <!-- Requests -->
     <section id="tab-requests">
       <div class="card"><div id="subSummary"></div></div>
+      <div class="card hidden" id="qCard">
+        <h2>Questions to check <span class="pill" id="qCount"></span></h2>
+        <p class="muted">When Claude wasn't sure how to read a request, it asked. Answer in your own words (English or BM) and Claude will correct that EP's days, or keep its reading as is.</p>
+        <div id="qList"></div>
+      </div>
       <div class="card">
         <h2>Import from old sheet</h2>
         <p class="muted">While some EPs still write requests into the old "EP HKL ROSTER REQ 2" Google Sheet instead of this app, pull that month's tab in here. It reads each person's free-text cells the same way the "type your request" box does, and only touches people who haven't already submitted here (unless you tick overwrite).</p>
@@ -74,6 +80,23 @@
     </section>
 
     <!-- Roster -->
+    <section id="tab-pre" class="hidden">
+      <div class="card">
+        <h2>Pre-roster</h2>
+        <p class="muted">Everyone's requests before generating. Click a cell to <b>fix</b> a shift (the generator must use it), mark someone <b>off</b>, or edit their request.
+        Fixed cells beat the EP's request for that day. The rows on top count, per day, how many asked for each shift against how many places there are.</p>
+        <div class="row muted" style="gap:14px;margin-bottom:8px">
+          <span><span class="lock">N</span> fixed shift</span><span><span class="lock off">OFF</span> fixed off</span>
+          <span><span class="chip k-leave">AL</span> request</span><span class="clash" style="padding:1px 6px">over the limit</span>
+        </div>
+        <div class="tbl-wrap" id="preGrid"></div>
+        <div class="row" style="margin-top:10px">
+          <div class="grow muted" id="preFacts"></div>
+          <button class="primary" id="preGen">Generate roster with these</button>
+        </div>
+      </div>
+    </section>
+
     <section id="tab-roster" class="hidden">
       <div class="card">
         <div class="row">
@@ -166,6 +189,21 @@
     </section>
   </div>
 </main>
+
+<!-- pre-roster cell editor -->
+<div class="sheet-bg hidden" id="cellEd">
+  <div class="sheet">
+    <div class="row"><h2 class="grow" id="ceTitle" style="margin:0"></h2><button class="ghost" id="ceClose">Close</button></div>
+    <div id="ceReq" class="banner info" style="margin-top:10px"></div>
+    <label>Fix a shift for this day</label>
+    <div class="codes" id="ceShifts"></div>
+    <div class="row" style="margin-top:6px">
+      <button id="ceOff">Mark off (no duty)</button>
+      <button id="ceClear">Remove fix</button>
+      <button id="ceEditReq">Edit request</button>
+    </div>
+  </div>
+</div>
 <script src="assets/config.js"></script>
 <script src="assets/api.js"></script>
 <script src="assets/admin.js"></script>

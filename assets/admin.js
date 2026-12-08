@@ -29,6 +29,9 @@ async function boot() {
   $('#addGroup').onclick = addGroup;
   $('#applyCfgJson').onclick = applyCfgJson;
   $('#saveCfg').onclick = () => busy($('#saveCfg'), saveCfg);
+  $('#ceClose').onclick = () => $('#cellEd').classList.add('hidden');
+  $('#cellEd').onclick = e => { if (e.target.id === 'cellEd') $('#cellEd').classList.add('hidden'); };
+  $('#preGen').onclick = () => { showTab('roster'); $('#genBtn').click(); };
   $('#importLoadTabs').onclick = () => busy($('#importLoadTabs'), loadImportTabs);
   $('#importGo').onclick = () => busy($('#importGo'), runImport);
   try { A.bot = JSON.parse(sessionStorage.getItem('epr_bot') || '[]'); } catch (e) { A.bot = []; }
@@ -39,17 +42,19 @@ async function boot() {
 function showTab(t) {
   A.tab = t;
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
-  ['requests', 'month', 'roster', 'bot', 'staff'].forEach(x => $('#tab-' + x).classList.toggle('hidden', x !== t));
+  ['requests', 'month', 'pre', 'roster', 'bot', 'staff'].forEach(x => $('#tab-' + x).classList.toggle('hidden', x !== t));
   if (t === 'roster') loadRoster();
   if (t === 'staff') loadStaff();
   if (t === 'bot') renderBot();
+  if (t === 'pre') renderPre();
 }
 
 async function load(month) {
   A.ov = await api('adminOverview', { month });
   A.month = A.ov.meta.month; A.codes = A.ov.codes;
   $('#monthTitle').textContent = 'Roster for ' + monthLabel(A.month);
-  renderRequests(); renderMonth();
+  renderRequests(); renderMonth(); loadQuestions();
+  if (A.tab === 'pre') renderPre();
   if (A.tab === 'roster') loadRoster();
   if (A.tab === 'staff') loadStaff();
 }
@@ -492,4 +497,118 @@ function applyCfgJson() {
 async function saveCfg() {
   await api('saveConfig', { config: A.cfg, reason: 'edited in console' });
   toast('Rules saved'); loadStaff();
+}
+
+
+// ---------- Questions from the AI reader ----------
+async function loadQuestions() {
+  if (!A.ov || !A.ov.open_questions) { $('#qCard').classList.add('hidden'); return; }
+  const qs = await api('listQuestions', { month: A.month });
+  $('#qCard').classList.toggle('hidden', !qs.length);
+  $('#qCount').textContent = qs.length + ' open';
+  $('#qList').innerHTML = qs.map((q, i) => {
+    const src = Object.keys(q.source).sort((a, b) => a - b).map(d => {
+      const c = q.current[d];
+      return `<div>Day ${d}: “${esc(q.source[d])}” → ${c ? `<span class="chip k-${kindOf(c.code)}">${esc(c.code)}</span> ${esc(c.note || '')}` : '<i>nothing</i>'}</div>`;
+    }).join('');
+    return `<div class="qitem" data-i="${i}"><b>${esc(q.name)}</b>
+      <div class="src">${src}</div>
+      ${q.questions.map(x => `<div class="q">❓ ${esc(x)}</div>`).join('')}
+      <div class="row" style="margin-top:6px"><input class="grow" data-ans placeholder="Your answer, e.g. faculty for TLSM, keep him off those days" style="width:auto">
+      <button class="primary" data-apply>Apply answer</button><button data-keep>Keep as is</button></div>
+      <div class="muted" data-res></div></div>`;
+  }).join('');
+  $$('#qList .qitem').forEach(el => {
+    const q = qs[Number(el.dataset.i)];
+    $('[data-apply]', el).onclick = () => busy($('[data-apply]', el), async () => {
+      const r = await api('answerQuestion', { month: A.month, name: q.name, answer: $('[data-ans]', el).value });
+      toast(q.name + ': ' + (r.changed.length ? r.changed.length + ' day(s) updated' : 'no change needed'), 4000);
+      A.ov = await api('adminOverview', { month: A.month }); renderRequests(); loadQuestions();
+    });
+    $('[data-keep]', el).onclick = () => busy($('[data-keep]', el), async () => {
+      await api('dismissQuestion', { month: A.month, name: q.name });
+      A.ov.open_questions--; loadQuestions();
+    });
+  });
+}
+
+// ---------- Pre-roster ----------
+const FIX_LABEL = { N: 'Night', AM: 'AM (any post)', PM: 'PM (any post)', OH: 'Office hour', WEDAY: 'Weekend 1st call', OC: 'Weekend 2nd call 4pm–8am' };
+const FIX_SHORT = { N: 'N', AM: 'AM', PM: 'PM', OH: 'OH', WEDAY: '1st', OC: '2nd' };
+
+function preData() {
+  const ov = A.ov, m = ov.meta;
+  const staff = ov.staff.filter(s => s.active && !s.away);
+  const fix = {};
+  (ov.overrides || []).forEach(o => { fix[o.name + '|' + o.day] = o.kind === 'forbid' && !o.shift ? 'OFF' : (o.kind === 'lock' ? o.shift : null); });
+  return { m, staff, fix };
+}
+
+async function renderPre() {
+  if (!A.cfg) { try { A.cfg = (await api('getConfig')).config; } catch (e) { } }
+  const { m, staff, fix } = preData(), cov = (A.cfg || {}).coverage || {};
+  const req = n => ((A.ov.requests[n] || {}).days) || {};
+  // per-day counts
+  const cnt = {};
+  m.days.forEach(d => {
+    const we = d.weekend || d.ph, c = { want: 0, fixN: 0, fix1: 0, fix2: 0, away: 0 };
+    staff.forEach(s => {
+      const r = req(s.name)[d.day], f = fix[s.name + '|' + d.day];
+      if (r && (r.code === 'ON' || r.code === 'OC')) c.want++;
+      if (f === 'N') c.fixN++; if (f === 'WEDAY') c.fix1++; if (f === 'OC') c.fix2++;
+      if (f === 'OFF' || (!f && r && ['AL', 'CG', 'MC', 'LV', 'CRS', 'POST'].includes(r.code))) c.away++;
+    });
+    c.maxCall = we ? ((cov.weekend_oncall || [2, 3])[1] + (cov.weekend_day || [2, 3])[1]) : (cov.night || [2, 3])[1];
+    c.needDay = we ? (cov.weekend_day || [2])[0] + (cov.weekend_oncall || [2])[0] : (cov.weekday_am_total || [6])[0] + (cov.weekday_pm_total || [4])[0] + (cov.night || [2])[0];
+    c.avail = staff.length - c.away;
+    cnt[d.day] = c;
+  });
+  const wcls = d => (d.weekend || d.ph) ? 'we' : '';
+  let h = '<table class="matrix pre"><thead><tr><th class="name">EP</th>';
+  m.days.forEach(d => { h += `<th class="${wcls(d)}">${d.day}<br><span class="muted">${d.dow[0]}${d.ph ? '*' : ''}</span></th>`; });
+  h += '</tr></thead><tbody>';
+  const sumRow = (label, fn) => {
+    h += `<tr class="sum"><td class="name">${label}</td>`;
+    m.days.forEach(d => { const [txt, bad] = fn(cnt[d.day], d); h += `<td class="${bad ? 'clash' : ''}" title="${bad ? 'Over the limit for this day' : ''}">${txt}</td>`; });
+    h += '</tr>';
+  };
+  sumRow('Asked night / on-call', (c) => [c.want || '', c.want > c.maxCall]);
+  sumRow('Fixed calls', (c, d) => { const n = (d.weekend || d.ph) ? c.fix1 + c.fix2 : c.fixN; return [n || '', (d.weekend || d.ph) ? (c.fix1 > (cov.weekend_day || [0, 3])[1] || c.fix2 > (cov.weekend_oncall || [0, 3])[1]) : c.fixN > (cov.night || [0, 3])[1]]; });
+  sumRow('Away / off', (c) => [c.away || '', c.avail < c.needDay + 2]);
+  staff.forEach(s => {
+    h += `<tr><td class="name">${esc(s.name)} <span class="muted">${esc(s.group)}</span></td>`;
+    m.days.forEach(d => {
+      const f = fix[s.name + '|' + d.day], r = req(s.name)[d.day];
+      let v = '';
+      if (f === 'OFF') v = '<span class="lock off">OFF</span>';
+      else if (f) v = `<span class="lock">${FIX_SHORT[f] || f}</span>`;
+      else if (r) v = `<span class="chip k-${kindOf(r.code)}">${esc(r.code)}</span>`;
+      h += `<td class="${wcls(d)}" data-n="${esc(s.name)}" data-d="${d.day}" title="${r ? esc(r.code + (r.note ? ': ' + r.note : '')) : ''}">${v}</td>`;
+    });
+    h += '</tr>';
+  });
+  $('#preGrid').innerHTML = h + '</tbody></table>';
+  $$('#preGrid td[data-d]').forEach(td => td.onclick = () => openCell(td.dataset.n, Number(td.dataset.d)));
+  const nFix = Object.values(fix).filter(Boolean).length;
+  const clashes = $$('#preGrid td.clash').length;
+  $('#preFacts').innerHTML = `${nFix} fixed cell(s). ${clashes ? `<span class="stat-bad">${clashes} day(s) over the limit</span> — the generator cannot give everyone what they asked on those days.` : 'No days over the limit.'}`;
+}
+
+function openCell(name, day) {
+  const { m, fix } = preData(), di = m.days[day - 1], we = di.weekend || di.ph;
+  const r = (((A.ov.requests[name] || {}).days) || {})[day], f = fix[name + '|' + day];
+  $('#ceTitle').textContent = `${name} · ${di.dow} ${day}${di.ph ? ' (PH)' : ''}`;
+  $('#ceReq').innerHTML = (r ? `Request: <span class="chip k-${kindOf(r.code)}">${esc(r.code)}</span> ${esc(r.note || '')}` : 'No request this day.') +
+    (f ? `<br>Fixed now: <b>${f === 'OFF' ? 'off' : esc(FIX_LABEL[f] || f)}</b>` : '');
+  const opts = we ? ['WEDAY', 'OC'] : ['N', 'AM', 'PM', 'OH'];
+  $('#ceShifts').innerHTML = opts.map(k => `<button data-k="${k}" class="${f === k ? 'sel' : ''}"><span class="lock">${FIX_SHORT[k]}</span><span>${FIX_LABEL[k]}</span></button>`).join('');
+  const set = (kind, shift) => busy($('#ceClear'), async () => {
+    const out = await api('setOverride', { month: A.month, name, day, kind, shift });
+    A.ov.overrides = out.overrides; $('#cellEd').classList.add('hidden'); renderPre();
+  });
+  $$('#ceShifts button').forEach(b => b.onclick = () => set('lock', b.dataset.k));
+  $('#ceOff').onclick = () => set('off', null);
+  $('#ceClear').onclick = () => set('clear', null);
+  $('#ceEditReq').onclick = async () => { $('#cellEd').classList.add('hidden'); await editRequestFor(name, day); renderPre(); };
+  $('#cellEd').classList.remove('hidden');
 }

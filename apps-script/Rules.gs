@@ -61,10 +61,12 @@ function validateRoster_(inp, assign) {
     }
   });
   var duty = dutyMap_(assign);
+  var locked = {};
+  (inp.overrides || []).forEach(function (o) { if ((o.kind || 'lock') === 'lock') locked[o.name + '|' + o.day] = 1; });
   Object.keys(duty).forEach(function (p) {
     var dd = duty[p], req = (inp.requests || {})[p] || {};
     Object.keys(dd).forEach(function (ds) {
-      var d = Number(ds), s = dd[d], code = (req[d] || req[ds] || {}).code;
+      var d = Number(ds), s = dd[d], code = locked[p + '|' + d] ? null : (req[d] || req[ds] || {}).code;
       if ((s === 'N' || s === 'OC') && dd[d + 1]) errs.push(p + ' works on day ' + (d + 1) + ' straight after a call');
       if (LEAVE_CODES.indexOf(code) >= 0) errs.push(p + ' is on leave (' + code + ') on day ' + d + ' but rostered ' + SHIFTS[s].label);
       if (code === 'X' && (s === 'N' || s === 'OC' || s === 'WEDAY')) errs.push(p + ' asked no call on day ' + d + ' but rostered ' + SHIFTS[s].label);

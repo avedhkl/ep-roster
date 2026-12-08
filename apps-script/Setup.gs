@@ -58,6 +58,7 @@ function setup() {
         o.pm_max_month === undefined ? '' : o.pm_max_month, o.can_weday === undefined ? '' : o.can_weday, o.posts_only || '', o.note || ''];
     });
     sheet_('Staff').getRange(2, 1, rows.length, rows[0].length).setValues(rows);
+    dirty_('Staff');
   }
   Logger.log('Setup done. SOLVER_KEY (put in GitHub secret SOLVER_KEY): ' + props.getProperty('SOLVER_KEY'));
   Logger.log('Now set Script Properties ANTHROPIC_API_KEY and GITHUB_TOKEN, then Deploy > New deployment > Web app.');

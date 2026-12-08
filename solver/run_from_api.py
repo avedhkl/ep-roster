@@ -32,6 +32,13 @@ def main():
     t0 = time.time()
     try:
         res = solve(inp, time_limit=a.time_limit)
+        if res['status'] not in ('OPTIMAL', 'FEASIBLE'):
+            # impossible as asked: retry letting no-call / course requests bend, so the roster maker gets a draft to fix
+            res2 = solve(inp, time_limit=a.time_limit, relax=True)
+            if res2['status'] in ('OPTIMAL', 'FEASIBLE'):
+                res = res2
+                res['message'] = ('Not every request could be met. This draft breaks the requests listed under rule errors '
+                                  '(leave was kept). Fix them by editing, or change requests and generate again.')
     except Exception as e:  # report failure to the app instead of silently dying
         res = {'status': 'ERROR', 'month': a.month, 'message': f'{type(e).__name__}: {e}'}
     res['solve_seconds'] = round(time.time() - t0, 1)

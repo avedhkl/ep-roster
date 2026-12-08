@@ -72,6 +72,7 @@ function apiAdminOverview_(b) {
     }),
     requests: reqs,
     overrides: readOverrides_(month),
+    open_questions: readQuestions_(month).filter(function (q) { return q.status === 'open'; }).length,
     roster: roster ? { status: roster.status, version: roster.version, updated: roster.updated } : null
   };
 }
@@ -98,6 +99,7 @@ function apiSaveStaff_(b, user) {
     sheet_('Staff').appendRow([s.name, s.group || 'C', pin, true, !!s.admin, s.pm_max_month === undefined ? '' : s.pm_max_month,
       s.can_weday === undefined ? '' : s.can_weday, (s.posts_only || []).join(','), s.note || '']);
     sheet_('Staff').getRange(sheet_('Staff').getLastRow(), 3).setNumberFormat('@').setValue(pin);
+    dirty_('Staff');
     log_(user.name, 'staff-add', s.name);
   } else {
     var ch = {};
@@ -211,7 +213,10 @@ function apiImportFromSheet_(b, user) {
         Object.keys(p.free).forEach(function (d) {   // anything Claude skipped: keep as a course/activity note rather than lose it
           if (!p.days[d]) p.days[d] = { code: 'CRS', note: p.free[d].slice(0, 200) };
         });
-        if ((o.questions || []).length) result.questions.push({ name: p.name, questions: o.questions.map(String) });
+        if ((o.questions || []).length) {
+          result.questions.push({ name: p.name, questions: o.questions.map(String) });
+          p.saveQuestions = o.questions.map(String);
+        }
       });
     } catch (e) {
       batch.forEach(function (p) { result.errors.push({ name: p.name, error: String(e.message || e) }); p.failed = true; });
@@ -227,6 +232,7 @@ function apiImportFromSheet_(b, user) {
     try {
       saveRequests_(month, p.name, p.days, '', user.name + ' (import)');
       result.imported.push({ name: p.name, days: Object.keys(p.days).length });
+      if (p.saveQuestions) saveQuestion_(month, p.name, p.saveQuestions, p.free);
     } catch (e) { result.errors.push({ name: p.name, error: String(e.message || e) }); }
   });
   log_(user.name, 'import', month + ' ' + tabName + ': ' + result.imported.length + ' imported, ' + result.skipped_no_match.length +
@@ -326,7 +332,9 @@ function apiSolverResult_(b) {
     var inp = buildSolverInput_(month);
     res.extras = rosterExtras_(inp, res.assign);
     writeRoster_(month, { status: 'draft', result: res, review: null, edits: [], by: 'solver', newVersion: true });
-    saveMonth_(month, { status: 'draft', status_detail: 'Draft ready (' + res.status + ', ' + (res.solve_seconds || '?') + 's)' });
+    saveMonth_(month, { status: 'draft', status_detail: res.relaxed
+      ? 'Draft ready, but not every request could be met: see the rule errors list and fix those cells'
+      : 'Draft ready (' + res.status + ', ' + (res.solve_seconds || '?') + 's)' });
   } else {
     saveMonth_(month, { status: 'failed', status_detail: res.message || res.status });
   }
@@ -413,4 +421,83 @@ function applyRosterEdits_(month, changes, who, reason) {
   writeRoster_(month, fields);
   log_(who, 'edit', month + ' ' + JSON.stringify(changes) + ' — ' + reason);
   return { errors: errors, errors_before: before, stats: personStats_(inp, assign) };
+}
+
+
+// ---------- questions from the AI reader (import) ----------
+function readQuestions_(month) {
+  return rows_('Questions').filter(function (r) { return mk_(r.month) === month && r.name; }).map(function (r) {
+    return { name: r.name, questions: r.questions_json ? JSON.parse(r.questions_json) : [], source: r.source_json ? JSON.parse(r.source_json) : {},
+      status: r.status || 'open', answer: r.answer || '', updated: r.updated, _row: r._row };
+  });
+}
+
+function saveQuestion_(month, name, questions, source) {
+  upsert_('Questions', function (x) { return mk_(x.month) === month && x.name === name; },
+    { month: month, name: name, questions_json: JSON.stringify(questions), source_json: JSON.stringify(source || {}), status: 'open', answer: '', updated: new Date() });
+}
+
+function apiListQuestions_(b) {
+  var month = b.month, reqs = readRequests_(month);
+  return readQuestions_(month).filter(function (q) { return b.all || q.status === 'open'; }).map(function (q) {
+    var days = (reqs[q.name] || {}).days || {};
+    var current = {};
+    Object.keys(q.source).forEach(function (d) { current[d] = days[d] || null; });
+    return { name: q.name, questions: q.questions, source: q.source, current: current, status: q.status, answer: q.answer };
+  });
+}
+
+function apiAnswerQuestion_(b, user) {
+  var month = b.month, name = b.name, answer = String(b.answer || '').trim();
+  if (!answer) throw new Error('Type your answer first');
+  var q = readQuestions_(month).filter(function (x) { return x.name === name; })[0];
+  if (!q) throw new Error('No question found for ' + name);
+  var meta = monthMeta_(month);
+  var reqs = readRequests_(month), days = JSON.parse(JSON.stringify(((reqs[name] || {}).days) || {}));
+  var out = callClaudeJson_(requestRulesText_(meta) +
+    '\n\nYou are correcting how one EP\'s request was read. You get what they wrote per day, how it was read, the question that was asked, and the roster maker\'s answer. ' +
+    'Return the corrected codes for every day the answer affects (it may cover days not in the original text, e.g. "also put her off on 12th"). Use code null to clear a day.',
+    JSON.stringify({ ep: name, written: q.source, read_as: days, questions: q.questions, roster_maker_answer: answer }),
+    '{"days": [{"day": 7, "code": "CRS", "note": "TLSM faculty"}], "summary": "one short sentence on what changed"}', 1500);
+  var changed = [];
+  (out.days || []).forEach(function (d) {
+    var dn = Number(d.day); if (!(dn >= 1 && dn <= meta.ndays)) return;
+    var code = d.code ? String(d.code).toUpperCase() : null;
+    if (!code) { if (days[dn]) { delete days[dn]; changed.push(dn + ': cleared'); } return; }
+    if (!CODE_SET[code]) return;
+    var note = String(d.note || '').slice(0, 200);
+    if (CODE_SET[code].needsNote && !note) note = code === 'LV' ? 'leave' : 'activity';
+    days[dn] = { code: code, note: note }; changed.push(dn + ': ' + code + (note ? ' (' + note + ')' : ''));
+  });
+  saveRequests_(month, name, days, (reqs[name] || {}).note || '', user.name + ' (answered question)');
+  upsert_('Questions', function (x) { return mk_(x.month) === month && x.name === name; }, { status: 'answered', answer: answer, updated: new Date() });
+  log_(user.name, 'question-answer', month + ' ' + name + ': ' + answer + ' -> ' + changed.join('; '));
+  return { changed: changed, summary: out.summary || '' };
+}
+
+function apiDismissQuestion_(b, user) {
+  upsert_('Questions', function (x) { return mk_(x.month) === b.month && x.name === b.name; }, { status: 'kept', updated: new Date() });
+  log_(user.name, 'question-keep', b.month + ' ' + b.name);
+  return { ok: true };
+}
+
+// ---------- pre-roster: fixed shifts (locks) and offs ----------
+var LOCKABLE = { N: 'weekday', AM: 'weekday', PM: 'weekday', OH: 'weekday', WEDAY: 'weekend', OC: 'weekend' };
+
+/** kind: 'lock' (shift must be this), 'off' (no duty that day), 'clear' (remove any fix for this cell). */
+function apiSetOverride_(b, user) {
+  var month = b.month, name = b.name, day = Number(b.day), kind = b.kind, shift = b.shift || null;
+  var meta = monthMeta_(month);
+  if (!(day >= 1 && day <= meta.ndays)) throw new Error('Bad day');
+  if (!readStaff_().some(function (s) { return s.name === name; })) throw new Error('Unknown EP ' + name);
+  var di = meta.days[day - 1], we = di.weekend || di.ph;
+  removeOverrides_(month, name, day, user.name);
+  if (kind === 'lock') {
+    if (!LOCKABLE[shift]) throw new Error('Cannot fix shift ' + shift);
+    if ((LOCKABLE[shift] === 'weekend') !== we) throw new Error(shift + ' is a ' + LOCKABLE[shift] + ' shift; day ' + day + ' is a ' + (we ? 'weekend/PH' : 'weekday'));
+    addOverride_(month, { name: name, day: day, shift: shift, kind: 'lock', reason: b.reason || 'pre-roster' }, user.name);
+  } else if (kind === 'off') {
+    addOverride_(month, { name: name, day: day, shift: null, kind: 'forbid', reason: b.reason || 'pre-roster: off' }, user.name);
+  }
+  return { overrides: readOverrides_(month) };
 }

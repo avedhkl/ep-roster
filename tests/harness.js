@@ -87,9 +87,14 @@ function fakeClaude(body) {
   const forced = body.tool_choice && body.tool_choice.name;
   const jsonMode = !body.tools && /ONLY one JSON object/.test(body.system || '');
   const txt = o => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: (Math.random() < 0.5 ? '```json\n' : 'Here you go:\n') + JSON.stringify(o) + '\n```' }] });
+  if (jsonMode && /correcting how one EP/.test(body.system)) {
+    const inp = JSON.parse(body.messages[0].content);
+    const d = Object.keys(inp.written)[0];
+    return txt({ days: [{ day: Number(d), code: 'CRS', note: 'per answer: ' + inp.roster_maker_answer.slice(0, 30) }, { day: 30, code: null }], summary: 'Changed day ' + d });
+  }
   if (jsonMode && /several EPs at once/.test(body.system)) {
     const inp = JSON.parse(body.messages[0].content), out = {};
-    Object.keys(inp).forEach(n => { out[n] = { days: Object.keys(inp[n]).map(d => ({ day: Number(d), code: /course|meeting|tlsm|btls|workshop/i.test(inp[n][d]) ? 'CRS' : 'X', note: inp[n][d].slice(0, 40) })) }; });
+    Object.keys(inp).forEach((n, i) => { out[n] = { questions: i === 0 ? ['Is “' + Object.values(inp[n])[0] + '” a course you attend all day?'] : [], days: Object.keys(inp[n]).map(d => ({ day: Number(d), code: /course|meeting|tlsm|btls|workshop/i.test(inp[n][d]) ? 'CRS' : 'X', note: inp[n][d].slice(0, 40) })) }; });
     return txt(out);
   }
   if (jsonMode && body.messages[0].content.startsWith('Request from')) {
@@ -138,6 +143,7 @@ const ctx = {
     }
   },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
+  CacheService: (() => { const m = {}; return { getScriptCache: () => ({ get: k => m[k] ?? null, put: (k, v) => { m[k] = v; }, remove: k => { delete m[k]; } }) }; })(),
   LockService: { getScriptLock: () => ({ waitLock() { }, releaseLock() { } }) },
   ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
   Logger: { log: (...a) => console.log('[Logger]', ...a) },

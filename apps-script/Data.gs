@@ -44,6 +44,7 @@ function writeStaffField_(name, changes) {
     if (k === 'group' && !getConfig_().groups[v]) throw new Error('Unknown group ' + v);
     sh.getRange(s._row, col + 1).setValue(v === null ? '' : v);
   });
+  dirty_('Staff');
   return s.name;
 }
 
@@ -151,6 +152,7 @@ function readOverrides_(month) {
 
 function addOverride_(month, o, who) {
   sheet_('Overrides').appendRow([month, o.name, o.day, o.shift || '', o.kind || 'lock', o.reason || '', who, new Date()]);
+  dirty_('Overrides');
   log_(who, 'override', month + ' ' + JSON.stringify(o));
 }
 
@@ -158,6 +160,7 @@ function removeOverrides_(month, name, day, who) {
   var sh = sheet_('Overrides');
   var rows = readOverrides_(month).filter(function (o) { return o.name === name && (!day || o.day === Number(day)); });
   rows.sort(function (a, b) { return b._row - a._row; }).forEach(function (o) { sh.deleteRow(o._row); });
+  dirty_('Overrides');
   log_(who, 'override-remove', month + ' ' + name + ' ' + (day || 'all'));
   return rows.length;
 }

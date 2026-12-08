@@ -12,6 +12,7 @@ var SHEETS = {
   Requests: ['month', 'name', 'days_json', 'note', 'updated'],
   Rosters: ['month', 'status', 'version', 'updated', 'by', 'result_json', 'review_json', 'edits_json', 'published_json', 'published_at'],
   Overrides: ['month', 'name', 'day', 'shift', 'kind', 'reason', 'by', 'created'],
+  Questions: ['month', 'name', 'questions_json', 'source_json', 'status', 'answer', 'updated'],
   Log: ['time', 'who', 'action', 'detail']
 };
 
@@ -57,6 +58,10 @@ function routes_() {
   'saveRequestsFor': { role: 'admin', fn: apiSaveRequestsFor_ },
   'importSheetTabs': { role: 'admin', fn: apiImportSheetTabs_ },
   'importFromSheet': { role: 'admin', fn: apiImportFromSheet_ },
+  'listQuestions': { role: 'admin', fn: apiListQuestions_ },
+  'answerQuestion': { role: 'admin', fn: apiAnswerQuestion_ },
+  'dismissQuestion': { role: 'admin', fn: apiDismissQuestion_ },
+  'setOverride': { role: 'admin', fn: apiSetOverride_ },
   // GitHub Action
   'solverInput': { role: 'solver', fn: apiSolverInput_ },
   'solverResult': { role: 'solver', fn: apiSolverResult_ }
@@ -142,16 +147,34 @@ function sheet_(name) {
   return sh;
 }
 
-/** Read a table into objects keyed by header. Each object gets _row (1-based sheet row). */
+/** Read a table into objects keyed by header. Each object gets _row (1-based sheet row).
+    Cached per request; Staff and Settings are also kept in CacheService for 5 minutes (cleared on any change). */
+var _RC = {};
+var SHARED_CACHE = { Staff: 1, Settings: 1 };
+
 function rows_(name) {
-  var sh = sheet_(name);
-  var v = sh.getDataRange().getValues();
-  var h = v.shift() || [];
-  return v.map(function (r, i) {
+  if (_RC[name]) return _RC[name];
+  var v = null, ck = 'rows_' + name;
+  if (SHARED_CACHE[name]) {
+    try { var hit = CacheService.getScriptCache().get(ck); if (hit) v = JSON.parse(hit); } catch (e) { v = null; }
+  }
+  if (!v) {
+    v = sheet_(name).getDataRange().getValues();
+    if (SHARED_CACHE[name]) { try { CacheService.getScriptCache().put(ck, JSON.stringify(v), 300); } catch (e) { } }
+  }
+  var h = v[0] || [];
+  _RC[name] = v.slice(1).map(function (r, i) {
     var o = { _row: i + 2 };
     h.forEach(function (k, j) { o[k] = r[j]; });
     return o;
   });
+  return _RC[name];
+}
+
+/** Call after writing to a tab so later reads see the change. */
+function dirty_(name) {
+  delete _RC[name];
+  if (SHARED_CACHE[name]) { try { CacheService.getScriptCache().remove('rows_' + name); } catch (e) { } }
 }
 
 function upsert_(name, keyFn, obj) {
@@ -160,6 +183,7 @@ function upsert_(name, keyFn, obj) {
   var row = head.map(function (k) { return obj[k] !== undefined ? obj[k] : (existing ? existing[k] : ''); });
   if (existing) sh.getRange(existing._row, 1, 1, head.length).setValues([row]);
   else sh.appendRow(row);
+  dirty_(name);
 }
 
 function log_(who, action, detail) {
@@ -187,4 +211,9 @@ function withLock_(fn) {
 function mk_(v) {
   if (v instanceof Date) return Utilities.formatDate(v, 'Asia/Kuala_Lumpur', 'yyyy-MM');
   return String(v || '').trim();
+}
+
+/** Simple trigger: someone edited the Sheet by hand, so drop the cached copy of that tab. */
+function onEdit(e) {
+  try { dirty_(e.range.getSheet().getName()); } catch (err) { }
 }
