@@ -129,7 +129,10 @@ function apiImportSheetTabs_(b, user) {
   setSetting_('import_sheet_id', id);
   var ss;
   try { ss = SpreadsheetApp.openById(id); }
-  catch (e) { throw new Error('Cannot open that sheet. Check the link, and that it is shared with ' + Session.getEffectiveUser().getEmail() + '.'); }
+  catch (e) {
+    log_(user.name, 'import-error', id + ' ' + e);
+    throw new Error('Cannot open that sheet. Check the link, and share the old sheet (Viewer is enough) with avedhkl@moh.gov.my, the account that runs this app. If you just updated the app, also re-run setup once in the Apps Script editor to approve the new permission. (' + String(e.message || e).slice(0, 120) + ')');
+  }
   log_(user.name, 'import-tabs', id);
   return { tabs: ss.getSheets().map(function (s) { return s.getName(); }) };
 }
@@ -142,7 +145,9 @@ function apiImportFromSheet_(b, user) {
   if (!id || !tabName) throw new Error('Pick a sheet and a tab first');
   setSetting_('import_sheet_id', id);
   var meta = monthMeta_(month);
-  var ss = SpreadsheetApp.openById(id);
+  var ss;
+  try { ss = SpreadsheetApp.openById(id); }
+  catch (e) { throw new Error('Cannot open that sheet: ' + String(e.message || e).slice(0, 150)); }
   var sh = ss.getSheetByName(tabName);
   if (!sh) throw new Error('No tab named ' + tabName);
   var rows = sh.getDataRange().getValues();

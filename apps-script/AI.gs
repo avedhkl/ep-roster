@@ -10,9 +10,36 @@ function callClaude_(body) {
     headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' },
     payload: JSON.stringify(body)
   });
-  var code = res.getResponseCode(), out = JSON.parse(res.getContentText() || '{}');
-  if (code !== 200) throw new Error('AI error ' + code + ': ' + ((out.error && out.error.message) || res.getContentText().slice(0, 200)));
+  var code = res.getResponseCode(), text = res.getContentText() || '{}', out;
+  try { out = JSON.parse(text); } catch (e) { out = {}; }
+  if (code !== 200) {
+    log_('system', 'ai-error', 'HTTP ' + code + ' model=' + body.model + ' ' + text.slice(0, 1500));
+    throw new Error('AI error ' + code + ': ' + ((out.error && out.error.message) || text.slice(0, 200)));
+  }
   return out;
+}
+
+/** Ask Claude for a JSON object in plain text (no tools), parse and return it. One retry if the JSON is broken. */
+function callClaudeJson_(system, userText, shape, maxTokens) {
+  var sys = system + '\n\nReply with ONLY one JSON object, no other text and no code fences, in this shape:\n' + shape;
+  var msgs = [{ role: 'user', content: userText }];
+  for (var attempt = 0; attempt < 2; attempt++) {
+    var resp = callClaude_({ system: sys, messages: msgs, max_tokens: maxTokens || 2000 });
+    var txt = (resp.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join('');
+    var obj = parseJsonLoose_(txt);
+    if (obj) return obj;
+    log_('system', 'ai-badjson', 'stop=' + resp.stop_reason + ' ' + txt.slice(0, 1000));
+    msgs = msgs.concat([{ role: 'assistant', content: txt || '(empty)' }, { role: 'user', content: 'That was not a valid JSON object. Reply again with only the JSON object.' }]);
+  }
+  throw new Error('The AI reply could not be read. Please try again, or enter the days on the calendar.');
+}
+
+function parseJsonLoose_(txt) {
+  if (!txt) return null;
+  var t = String(txt).replace(/```(?:json)?/gi, '');
+  var a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
 }
 
 function toolInput_(resp, name) {
@@ -43,21 +70,12 @@ function aiParseRequest_(text, meta, name) {
     '"Morning appointment, can work PM" = PMON. "AM only" = AMO. Family events with no shift wish usually mean X (no call) unless they say leave.',
     'If something is ambiguous, still give your best reading and add a short question in questions. Never invent requests the person did not make.'
   ].join('\n\n');
-  var resp = callClaude_({
-    system: system, max_tokens: 1500,
-    messages: [{ role: 'user', content: 'Request from Dr ' + name + ':\n' + text }],
-    tools: [{
-      name: 'propose_requests', description: 'Return the day codes read from the request.',
-      input_schema: { type: 'object', properties: {
-        days: { type: 'array', items: { type: 'object', properties: {
-          day: { type: 'integer' }, code: { type: 'string', enum: CODES.map(function (c) { return c.code; }) }, note: { type: 'string' } },
-          required: ['day', 'code'] } },
-        questions: { type: 'array', items: { type: 'string' } } }, required: ['days'] }
-    }],
-    tool_choice: { type: 'tool', name: 'propose_requests' }
-  });
-  var out = toolInput_(resp, 'propose_requests');
-  out.days = (out.days || []).filter(function (d) { return d.day >= 1 && d.day <= meta.ndays && CODE_SET[d.code]; });
+  var out = callClaudeJson_(system, 'Request from Dr ' + name + ':\n' + text,
+    '{"days": [{"day": 7, "code": "AL", "note": ""}], "questions": ["short question if something is unclear"]}', 1500);
+
+  out.days = (out.days || []).map(function (d) { return { day: Number(d.day), code: String(d.code || '').toUpperCase(), note: String(d.note || '') }; })
+    .filter(function (d) { return d.day >= 1 && d.day <= meta.ndays && CODE_SET[d.code]; });
+  out.questions = (out.questions || []).filter(function (q) { return q && String(q).trim(); }).map(String);
   log_(name, 'ai-parse', text.slice(0, 300));
   return out;
 }
@@ -82,26 +100,14 @@ function aiReview_(month, who) {
     overrides: inp.overrides, manual_edits: r.edits, requests_per_person: reqCount, no_requests_submitted: notSubmitted,
     requests: inp.requests
   };
-  var resp = callClaude_({
-    max_tokens: 3000,
-    system: 'You review a draft monthly Emergency Physician roster for ETD Hospital Kuala Lumpur before the consultant roster maker approves it. ' +
+  var review = callClaudeJson_('You review a draft monthly Emergency Physician roster for ETD Hospital Kuala Lumpur before the consultant roster maker approves it. ' +
       'Be specific: name people and dates. Explain why each unmet wish could not be met (e.g. too many asked for the same night, post-call clash). ' +
       'Flag fairness gaps within a group (calls, PM, weekends), anyone outside their group quota, rule exceptions that came from the EP\'s own requests, hard-rule errors, ' +
       'and assumptions the roster maker should confirm (people away, people who submitted nothing). Plain, short sentences. No praise, no filler.',
-    messages: [{ role: 'user', content: JSON.stringify(payload) }],
-    tools: [{
-      name: 'write_review', description: 'Structured review for the roster maker.',
-      input_schema: { type: 'object', properties: {
-        summary: { type: 'array', items: { type: 'string' }, description: '3-6 one-line facts about the roster' },
-        points: { type: 'array', items: { type: 'object', properties: {
-          type: { type: 'string', enum: ['Hard rule', 'Request not met', 'Fairness', 'Rule exception', 'Assumption', 'Low count'] },
-          text: { type: 'string' }, people: { type: 'array', items: { type: 'string' } },
-          days: { type: 'array', items: { type: 'integer' } } }, required: ['type', 'text'] } } },
-        required: ['summary', 'points'] }
-    }],
-    tool_choice: { type: 'tool', name: 'write_review' }
-  });
-  var review = toolInput_(resp, 'write_review');
+    JSON.stringify(payload),
+    '{"summary": ["3-6 one-line facts about the roster"], "points": [{"type": "Hard rule | Request not met | Fairness | Rule exception | Assumption | Low count", "text": "...", "people": ["Name"], "days": [12]}]}', 3000);
+  review.summary = review.summary || []; review.points = review.points || [];
+
   review.generated = new Date().toISOString();
   review.version = r.version;
   writeRoster_(month, { review: review });

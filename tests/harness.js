@@ -84,6 +84,18 @@ const UrlFetchApp = {
 function fakeClaude(body) {
   const tu = (name, input) => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_' + crypto.randomUUID().slice(0, 8), name, input }] });
   const forced = body.tool_choice && body.tool_choice.name;
+  const jsonMode = !body.tools && /ONLY one JSON object/.test(body.system || '');
+  const txt = o => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: (Math.random() < 0.5 ? '```json\n' : 'Here you go:\n') + JSON.stringify(o) + '\n```' }] });
+  if (jsonMode && body.messages[0].content.startsWith('Request from')) {
+    return txt({ days: [{ day: 7, code: 'LV', note: 'Sri Lanka' }, { day: 8, code: 'lv', note: 'Sri Lanka' }, { day: '15', code: 'ON' }, { day: 19, code: 'X' }, { day: 20, code: 'X' }, { day: 40, code: 'AL' }, { day: 3, code: 'BAD' }],
+      questions: ['Is the TLSM course on 14–15 as faculty or participant?'] });
+  }
+  if (jsonMode) {
+    const p = JSON.parse(body.messages[0].content);
+    const un = p.wishes_not_met.map(w => ({ type: 'Request not met', text: `${w.name} asked ${w.code} on ${w.day} but did not get it.`, people: [w.name], days: [w.day] }));
+    return txt({ summary: [`${p.stats.length} EPs rostered`, `${p.wishes_total - p.wishes_not_met.length}/${p.wishes_total} wishes met`, `${p.hard_rule_errors.length} hard-rule errors`], points: un });
+  }
+  if (body.tool_choice) throw new Error('forced tool_choice should no longer be used');
   if (forced === 'propose_requests') {
     return tu('propose_requests', { days: [{ day: 7, code: 'LV', note: 'Sri Lanka' }, { day: 8, code: 'LV', note: 'Sri Lanka' }, { day: 15, code: 'ON' }, { day: 19, code: 'X' }, { day: 20, code: 'X' }],
       questions: ['Is the TLSM course on 14–15 as faculty or participant?'] });
@@ -119,7 +131,6 @@ const ctx = {
       return { getSheetByName: n => b.sheets.find(s => s.name === n) || null, getSheets: () => b.sheets.map(s => ({ getName: () => s.name })) };
     }
   },
-  Session: { getEffectiveUser: () => ({ getEmail: () => 'avedhkl@moh.gov.my' }) },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
   LockService: { getScriptLock: () => ({ waitLock() { }, releaseLock() { } }) },
   ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
@@ -127,7 +138,7 @@ const ctx = {
   Utilities, UrlFetchApp, console, Date, JSON, Math
 };
 vm.createContext(ctx);
-for (const f of ['Code.gs', 'Data.gs', 'Api.gs', 'Rules.gs', 'AI.gs', 'Publish.gs', 'Setup.gs']) {
+for (const f of (process.env.ALLINONE ? ['ALL_IN_ONE.gs'] : ['Code.gs', 'Data.gs', 'Api.gs', 'Rules.gs', 'AI.gs', 'Publish.gs', 'Setup.gs'])) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'apps-script', f), 'utf8'), ctx, { filename: f });
 }
 
