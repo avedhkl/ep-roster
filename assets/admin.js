@@ -111,7 +111,7 @@ async function loadImportTabs() {
 async function runImport() {
   const sheetId = $('#importSheetUrl').value.trim(), tabName = $('#importTab').value;
   if (!sheetId || !tabName) return toast('Load tabs and pick one first');
-  if (!confirm(`Import requests for ${monthLabel(A.month)} from "${tabName}"? This reads each person's cells through the AI reader, the same as if they typed it themselves — it can take a minute for a full sheet.`)) return;
+  if (!confirm(`Import requests for ${monthLabel(A.month)} from "${tabName}"? Simple codes are read directly; free text goes through the AI reader. A full month can take 1–3 minutes.`)) return;
   const r = await api('importFromSheet', { month: A.month, sheetId, tabName, overwrite: $('#importOverwrite').checked });
   renderImportResult(r);
   await load(A.month);
@@ -122,9 +122,12 @@ function renderImportResult(r) {
   if (r.skipped_existing.length) parts.push(`<b>${r.skipped_existing.length}</b> already submitted (skipped)`);
   if (r.skipped_no_match.length) parts.push(`<b>${r.skipped_no_match.length}</b> no matching EP`);
   if (r.errors.length) parts.push(`<b>${r.errors.length}</b> errors`);
+  if ((r.remaining || []).length) parts.push(`<b>${r.remaining.length}</b> not done yet`);
   let h = `<p>${parts.join(', ')}.</p>`;
   if (r.imported.length) h += `<p class="muted">Imported: ${r.imported.map(x => esc(x.name) + ' (' + x.days + ' days)').join(', ')}</p>`;
-  if (r.skipped_no_match.length) h += `<p class="muted">No matching active EP for: ${r.skipped_no_match.map(esc).join(', ')}</p>`;
+  if ((r.remaining || []).length) h += `<div class="banner warn">Stopped before the time limit. Press <b>Import</b> again to finish: ${r.remaining.map(esc).join(', ')}</div>`;
+  if ((r.matched || []).length) h += `<p class="muted">Names matched: ${r.matched.map(esc).join(', ')}</p>`;
+  if (r.skipped_no_match.length) h += `<p class="muted">No matching active EP for: ${r.skipped_no_match.map(esc).join(', ')}. Add them in Staff &amp; rules, or rename them in the sheet.</p>`;
   if (r.skipped_existing.length) h += `<p class="muted">Already submitted here, left alone (tick "overwrite" above to replace): ${r.skipped_existing.map(esc).join(', ')}</p>`;
   if (r.errors.length) h += '<ul>' + r.errors.map(e => `<li class="stat-bad">${esc(e.name)}: ${esc(e.error)}</li>`).join('') + '</ul>';
   if (r.questions.length) h += '<p><b>Worth checking:</b></p><ul>' + r.questions.map(q => `<li>${esc(q.name)} — ${q.questions.map(esc).join('; ')}</li>`).join('') + '</ul>';

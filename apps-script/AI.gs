@@ -59,10 +59,9 @@ function codesText_() {
 }
 
 // ---------- 1. EP free-text request -> fixed codes ----------
-function aiParseRequest_(text, meta, name) {
-  if (!text.trim()) throw new Error('Type your request first');
-  var system = [
-    'You turn an Emergency Physician\'s roster request (English, Malay or a mix) into fixed day codes for the ETD Hospital Kuala Lumpur roster for ' + meta.month + '.',
+function requestRulesText_(meta) {
+  return [
+    'You turn Emergency Physicians\' roster requests (English, Malay or a mix) into fixed day codes for the ETD Hospital Kuala Lumpur roster for ' + meta.month + '.',
     'Calendar: ' + calendarText_(meta),
     'Allowed codes:\n' + codesText_(),
     'Rules: one code per day. Use only days in this month. Expand ranges ("7-11 Dec" = 7,8,9,10,11). "No call", "X", "no oncall" = X. "Night", "ON" = ON. "Oncall/OC" on a weekend or PH = OC; on a weekday it means a night, so use ON. ' +
@@ -70,6 +69,11 @@ function aiParseRequest_(text, meta, name) {
     '"Morning appointment, can work PM" = PMON. "AM only" = AMO. Family events with no shift wish usually mean X (no call) unless they say leave.',
     'If something is ambiguous, still give your best reading and add a short question in questions. Never invent requests the person did not make.'
   ].join('\n\n');
+}
+
+function aiParseRequest_(text, meta, name) {
+  if (!text.trim()) throw new Error('Type your request first');
+  var system = requestRulesText_(meta);
   var out = callClaudeJson_(system, 'Request from Dr ' + name + ':\n' + text,
     '{"days": [{"day": 7, "code": "AL", "note": ""}], "questions": ["short question if something is unclear"]}', 1500);
 

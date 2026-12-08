@@ -13,6 +13,7 @@ class Range {
   setValues(v) { v.forEach((row, i) => row.forEach((x, j) => this.sh.set(this.r + i, this.c + j, x))); return this; }
   setValue(x) { this.sh.set(this.r, this.c, x); return this; }
   getValues() { const o = []; for (let i = 0; i < this.nr; i++) { const row = []; for (let j = 0; j < this.nc; j++) row.push(this.sh.get(this.r + i, this.c + j)); o.push(row); } return o; }
+  getDisplayValues() { return this.getValues().map(r => r.map(v => v === '' ? '' : String(v))); }
   setBackgrounds(b) { this.sh.bg.push([this.r, this.c, b]); return this; }
 }
 ['setNumberFormat', 'setFontWeight', 'setFontSize', 'merge', 'setBackground', 'setWrap', 'setHorizontalAlignment', 'setVerticalAlignment',
@@ -86,6 +87,11 @@ function fakeClaude(body) {
   const forced = body.tool_choice && body.tool_choice.name;
   const jsonMode = !body.tools && /ONLY one JSON object/.test(body.system || '');
   const txt = o => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: (Math.random() < 0.5 ? '```json\n' : 'Here you go:\n') + JSON.stringify(o) + '\n```' }] });
+  if (jsonMode && /several EPs at once/.test(body.system)) {
+    const inp = JSON.parse(body.messages[0].content), out = {};
+    Object.keys(inp).forEach(n => { out[n] = { days: Object.keys(inp[n]).map(d => ({ day: Number(d), code: /course|meeting|tlsm|btls|workshop/i.test(inp[n][d]) ? 'CRS' : 'X', note: inp[n][d].slice(0, 40) })) }; });
+    return txt(out);
+  }
   if (jsonMode && body.messages[0].content.startsWith('Request from')) {
     return txt({ days: [{ day: 7, code: 'LV', note: 'Sri Lanka' }, { day: 8, code: 'lv', note: 'Sri Lanka' }, { day: '15', code: 'ON' }, { day: 19, code: 'X' }, { day: 20, code: 'X' }, { day: 40, code: 'AL' }, { day: 3, code: 'BAD' }],
       questions: ['Is the TLSM course on 14–15 as faculty or participant?'] });
@@ -181,6 +187,12 @@ const EXT_SHEET_ID = 'FAKE_EXT_SHEET_ID';
   tab.set(3, 1, 'Jessica'); tab.set(3, 8, 'x');
   tab.set(4, 1, 'Ghost Person'); tab.set(4, 8, 'AL');
   vm.runInContext(`saveRequests_('2027-01', 'Jessica', { 3: { code: 'AL', note: '' } }, '', 'seed');`, ctx);
+  // Optional: a real exported tab for local-only testing (never commit real request data). IMPORT_TAB_JSON=/path rows.json
+  if (process.env.IMPORT_TAB_JSON) {
+    const rows = JSON.parse(fs.readFileSync(process.env.IMPORT_TAB_JSON, 'utf8'));
+    const t2 = new Sheet('Real tab', 2); b.sheets.push(t2);
+    rows.forEach((r, i) => r.forEach((v, j) => t2.set(i + 1, j + 1, v)));
+  }
 }
 
 // ---------- HTTP ----------

@@ -527,10 +527,11 @@ function apiImportSheetTabs_(b, user) {
   return { tabs: ss.getSheets().map(function (s) { return s.getName(); }) };
 }
 
-/** Pulls free-text per-day cells from a tab of the old "EP HKL ROSTER REQ 2"-style sheet (name in column A,
-    day numbers across the header row, one free-text cell per day) and runs them through the same AI reader
-    the EP page uses, so the result is exactly what that person would get from typing it themselves. */
+/** Import one month's tab of the old free-text request sheet (name in column A, day numbers across the first row).
+    Simple cells (AL, X, ON, OC, AM, PM, CG, MC, post call...) are read directly; only real free text goes to Claude,
+    in a few batched calls. Stops safely before the Apps Script time limit; press Import again to continue. */
 function apiImportFromSheet_(b, user) {
+  var t0 = Date.now();
   var month = b.month, id = extractSheetId_(b.sheetId), tabName = String(b.tabName || '');
   if (!id || !tabName) throw new Error('Pick a sheet and a tab first');
   setSetting_('import_sheet_id', id);
@@ -540,48 +541,128 @@ function apiImportFromSheet_(b, user) {
   catch (e) { throw new Error('Cannot open that sheet: ' + String(e.message || e).slice(0, 150)); }
   var sh = ss.getSheetByName(tabName);
   if (!sh) throw new Error('No tab named ' + tabName);
-  var rows = sh.getDataRange().getValues();
+  var rows = sh.getDataRange().getDisplayValues();
   if (!rows.length) throw new Error('That tab is empty');
-  var header = rows[0];
-  // day columns: header cells that start with a number from 1..ndays, in order, stopping at the first that doesn't
-  var dayCols = []; // [{col, day}]
-  for (var c = 1; c < header.length; c++) {
-    var m = String(header[c] || '').trim().match(/^(\d+)/);
-    var day = m ? Number(m[1]) : null;
-    if (day && day >= 1 && day <= meta.ndays && day === dayCols.length + 1) dayCols.push({ col: c, day: day });
-    else if (dayCols.length) break; // ran past the day columns into trailing helper columns
+  // find the header row (first row with "1" then "2" across) and its day columns
+  var hdrRow = -1, dayCols = [];
+  for (var hr = 0; hr < Math.min(rows.length, 5) && hdrRow < 0; hr++) {
+    var cols = [];
+    for (var c = 1; c < rows[hr].length; c++) {
+      var m = String(rows[hr][c] || '').trim().match(/^(\d{1,2})\b/);
+      var day = m ? Number(m[1]) : null;
+      if (day && day === cols.length + 1 && day <= 31) cols.push({ col: c, day: day });
+      else if (cols.length) break;
+    }
+    if (cols.length >= 28) { hdrRow = hr; dayCols = cols; }
   }
-  if (!dayCols.length) throw new Error('Could not find day columns (1..' + meta.ndays + ') in the header row of ' + tabName);
-  var staffByLower = {};
-  readStaff_().forEach(function (s) { if (s.active) staffByLower[s.name.toLowerCase()] = s.name; });
+  if (hdrRow < 0) throw new Error('Could not find the day numbers 1..' + meta.ndays + ' across the top of tab "' + tabName + '". Is it the right tab for ' + month + '?');
+  if (dayCols.length !== meta.ndays) throw new Error('Tab "' + tabName + '" has ' + dayCols.length + ' day columns but ' + month + ' has ' + meta.ndays + ' days. Check the month selected at the top of the console.');
+
+  var matcher = nameMatcher_();
   var existing = readRequests_(month);
-  var result = { imported: [], skipped_no_match: [], skipped_existing: [], errors: [], questions: [] };
-  for (var r = 1; r < rows.length; r++) {
+  var result = { imported: [], skipped_no_match: [], skipped_existing: [], errors: [], questions: [], matched: [], remaining: [] };
+  var people = []; // {name, days:{}, free:{day:text}}
+  for (var r = hdrRow + 1; r < rows.length; r++) {
     var rawName = String(rows[r][0] || '').trim();
-    if (!rawName) continue;
-    var name = staffByLower[rawName.toLowerCase()];
-    if (!name) { result.skipped_no_match.push(rawName); continue; }
+    if (!rawName || /^(month|hta|ep cme|standby)$/i.test(rawName)) continue;
+    var cells = {};
+    dayCols.forEach(function (dc) { var v = String(rows[r][dc.col] || '').trim(); if (v) cells[dc.day] = v; });
+    var name = matcher(rawName);
+    if (!name) { if (Object.keys(cells).length) result.skipped_no_match.push(rawName); continue; }
+    if (name.toLowerCase() !== rawName.toLowerCase()) result.matched.push(rawName + ' → ' + name);
+    if (!Object.keys(cells).length) continue;
     if (existing[name] && !b.overwrite) { result.skipped_existing.push(name); continue; }
-    var lines = [];
-    dayCols.forEach(function (dc) {
-      var v = String(rows[r][dc.col] || '').trim();
-      if (v) lines.push(dc.day + ': ' + v);
+    var p = { name: name, days: {}, free: {} };
+    Object.keys(cells).forEach(function (d) {
+      var q = quickCode_(cells[d]);
+      if (q) p.days[d] = q; else p.free[d] = cells[d];
     });
-    if (!lines.length) continue; // nothing written for this person this month
+    people.push(p);
+  }
+
+  // free text -> Claude, a few people per call
+  var needAi = people.filter(function (p) { return Object.keys(p.free).length; });
+  for (var i = 0; i < needAi.length; i += 8) {
+    var batch = needAi.slice(i, i + 8);
+    if (Date.now() - t0 > 4.5 * 60 * 1000) { batch.concat(needAi.slice(i + 8)).forEach(function (p) { p.pending = true; }); break; }
+    var payload = {};
+    batch.forEach(function (p) { payload[p.name] = p.free; });
     try {
-      var out = aiParseRequest_(lines.join('\n'), meta, name);
-      var days = {};
-      (out.days || []).forEach(function (d) { days[d.day] = { code: d.code, note: d.note || '' }; });
-      saveRequests_(month, name, days, '', user.name + ' (import)');
-      result.imported.push({ name: name, days: Object.keys(days).length });
-      if ((out.questions || []).length) result.questions.push({ name: name, questions: out.questions });
+      var out = callClaudeJson_(requestRulesText_(meta) +
+        '\n\nYou get several EPs at once, as {"Name": {"day": "what they wrote in that day\'s cell"}}. Each cell belongs to that day only, unless the text clearly names other days.',
+        JSON.stringify(payload),
+        '{"Name": {"days": [{"day": 7, "code": "CRS", "note": "TLSM course"}], "questions": ["only if unclear"]}}', 4000);
+      batch.forEach(function (p) {
+        var o = out[p.name] || {};
+        (o.days || []).forEach(function (d) {
+          var code = String(d.code || '').toUpperCase(), dn = Number(d.day);
+          if (CODE_SET[code] && dn >= 1 && dn <= meta.ndays) p.days[dn] = { code: code, note: String(d.note || '').slice(0, 200) };
+        });
+        Object.keys(p.free).forEach(function (d) {   // anything Claude skipped: keep as a course/activity note rather than lose it
+          if (!p.days[d]) p.days[d] = { code: 'CRS', note: p.free[d].slice(0, 200) };
+        });
+        if ((o.questions || []).length) result.questions.push({ name: p.name, questions: o.questions.map(String) });
+      });
     } catch (e) {
-      result.errors.push({ name: name, error: String(e.message || e) });
+      batch.forEach(function (p) { result.errors.push({ name: p.name, error: String(e.message || e) }); p.failed = true; });
     }
   }
-  log_(user.name, 'import', month + ' ' + tabName + ': ' + result.imported.length + ' imported, ' +
-    result.skipped_no_match.length + ' no match, ' + result.skipped_existing.length + ' already submitted, ' + result.errors.length + ' errors');
+
+  people.forEach(function (p) {
+    if (p.failed) return;
+    if (p.pending) { result.remaining.push(p.name); return; }
+    Object.keys(p.days).forEach(function (d) { // notes are required for LV/CRS
+      if (CODE_SET[p.days[d].code].needsNote && !p.days[d].note) p.days[d].note = p.days[d].code === 'LV' ? 'leave' : 'activity';
+    });
+    try {
+      saveRequests_(month, p.name, p.days, '', user.name + ' (import)');
+      result.imported.push({ name: p.name, days: Object.keys(p.days).length });
+    } catch (e) { result.errors.push({ name: p.name, error: String(e.message || e) }); }
+  });
+  log_(user.name, 'import', month + ' ' + tabName + ': ' + result.imported.length + ' imported, ' + result.skipped_no_match.length +
+    ' no match, ' + result.skipped_existing.length + ' already submitted, ' + result.errors.length + ' errors, ' + result.remaining.length + ' remaining');
   return result;
+}
+
+/** Plain codes people write in the old sheet, read without AI. Returns {code, note} or null for free text. */
+function quickCode_(text) {
+  var t = String(text).trim(), lo = t.toLowerCase().replace(/\s+/g, ' ');
+  var rest = function (re) { return t.replace(re, '').replace(/^[\s:\-–(]+|[\s)]+$/g, ''); };
+  if (/^(x|no|nc|no call|no oc|no oncall|no on call)$/.test(lo)) return { code: 'X', note: '' };
+  if (/^(x|no call)\s*\(.*\)$/.test(lo) || /^x\s+\w/.test(lo)) return { code: 'X', note: rest(/^(x|no call)/i) };
+  if (/^(al|cuti|annual leave)$/.test(lo)) return { code: 'AL', note: '' };
+  if (/^al\s*[\(\-:]/.test(lo) || /^al\s+\w/.test(lo)) return { code: 'AL', note: rest(/^al/i) };
+  if (/^(cg|cuti ganti)(\s*\(.*\))?$/.test(lo)) return { code: 'CG', note: rest(/^(cg|cuti ganti)/i) };
+  if (/^mc$/.test(lo)) return { code: 'MC', note: '' };
+  if (/^(paternity|maternity) leave$/.test(lo)) return { code: 'LV', note: t };
+  if (/^hta$/.test(lo)) return { code: 'LV', note: 'HTA posting' };
+  if (/^(on|night|night shift|ed night shift)$/.test(lo)) return { code: 'ON', note: '' };
+  if (/^(oc|on call|oncall)$/.test(lo)) return { code: 'OC', note: '' };
+  if (/^(pc|post call|postcall|post night|pno)$/.test(lo)) return { code: 'POST', note: '' };
+  if (/^am$/.test(lo)) return { code: 'AM', note: '' };
+  if (/^am only$/.test(lo)) return { code: 'AMO', note: '' };
+  if (/^pm$/.test(lo)) return { code: 'PM', note: '' };
+  if (/^(pm\/on|on\/pm|pm or on|on or pm)$/.test(lo)) return { code: 'PMON', note: '' };
+  if (/^(oh|am\/oh|oh\/am|office hour)$/.test(lo)) return { code: 'OH', note: '' };
+  return null;
+}
+
+/** Match a name from the old sheet to an EP in the app: exact, alias (Settings "import_aliases"), or a unique prefix. */
+function nameMatcher_() {
+  var staff = readStaff_().filter(function (s) { return s.active; });
+  var norm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
+  var byNorm = {};
+  staff.forEach(function (s) { byNorm[norm(s.name)] = s.name; });
+  var aliases = { azman: 'Azman.A', azmana: 'Azman.A', azmans: 'Azman.S', chanxinyi: 'Chan', elise: 'Elise Wong', jess: 'Jessica' };
+  try { var extra = JSON.parse(setting_('import_aliases', '{}')); Object.keys(extra).forEach(function (k) { aliases[norm(k)] = extra[k]; }); } catch (e) { }
+  return function (raw) {
+    var n = norm(raw);
+    if (!n) return null;
+    if (byNorm[n]) return byNorm[n];
+    if (aliases[n] && byNorm[norm(aliases[n])]) return byNorm[norm(aliases[n])];
+    var hits = staff.filter(function (s) { var k = norm(s.name); return k.indexOf(n) === 0 || n.indexOf(k) === 0; });
+    return hits.length === 1 ? hits[0].name : null;
+  };
 }
 
 function apiGenerate_(b, user) {
@@ -903,10 +984,9 @@ function codesText_() {
 }
 
 // ---------- 1. EP free-text request -> fixed codes ----------
-function aiParseRequest_(text, meta, name) {
-  if (!text.trim()) throw new Error('Type your request first');
-  var system = [
-    'You turn an Emergency Physician\'s roster request (English, Malay or a mix) into fixed day codes for the ETD Hospital Kuala Lumpur roster for ' + meta.month + '.',
+function requestRulesText_(meta) {
+  return [
+    'You turn Emergency Physicians\' roster requests (English, Malay or a mix) into fixed day codes for the ETD Hospital Kuala Lumpur roster for ' + meta.month + '.',
     'Calendar: ' + calendarText_(meta),
     'Allowed codes:\n' + codesText_(),
     'Rules: one code per day. Use only days in this month. Expand ranges ("7-11 Dec" = 7,8,9,10,11). "No call", "X", "no oncall" = X. "Night", "ON" = ON. "Oncall/OC" on a weekend or PH = OC; on a weekday it means a night, so use ON. ' +
@@ -914,6 +994,11 @@ function aiParseRequest_(text, meta, name) {
     '"Morning appointment, can work PM" = PMON. "AM only" = AMO. Family events with no shift wish usually mean X (no call) unless they say leave.',
     'If something is ambiguous, still give your best reading and add a short question in questions. Never invent requests the person did not make.'
   ].join('\n\n');
+}
+
+function aiParseRequest_(text, meta, name) {
+  if (!text.trim()) throw new Error('Type your request first');
+  var system = requestRulesText_(meta);
   var out = callClaudeJson_(system, 'Request from Dr ' + name + ':\n' + text,
     '{"days": [{"day": 7, "code": "AL", "note": ""}], "questions": ["short question if something is unclear"]}', 1500);
 
