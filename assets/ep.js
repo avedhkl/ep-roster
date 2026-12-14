@@ -41,6 +41,7 @@ function showApp() {
     const a = $('#pinNew').value, b = $('#pinNew2').value;
     if (a !== b) throw new Error('The two new PINs do not match');
     if (a.trim().length < 4) throw new Error('PIN must be at least 4 characters');
+    if (/^0/.test(a.trim())) throw new Error('PIN cannot start with 0. Please choose another PIN.');
     const r = await api('changeMyPin', { oldPin: $('#pinOld').value, newPin: a });
     Store.token = r.token;
     $('#pinDlg').classList.add('hidden');

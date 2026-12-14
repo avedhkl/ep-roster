@@ -133,6 +133,7 @@ function checkNewPin_(pin) {
   pin = String(pin || '').trim();
   if (pin.length < 4 || pin.length > 20) throw new Error('PIN must be 4 to 20 characters');
   if (/\s/.test(pin)) throw new Error('PIN cannot contain spaces');
+  if (/^0/.test(pin)) throw new Error('PIN cannot start with 0 (Google Sheets drops a leading zero). Please choose another PIN.');
   return pin;
 }
 

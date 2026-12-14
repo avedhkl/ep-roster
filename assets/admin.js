@@ -333,8 +333,9 @@ async function loadStaff() {
   });
   $$('#staffTbl [data-reset]').forEach(b => b.onclick = async () => {
     const name = b.closest('tr').dataset.name;
-    const want = prompt(`New PIN for ${name} (4–20 characters).\nLeave blank for a random 4-digit PIN.`, '');
+    const want = prompt(`New PIN for ${name} (4–20 characters, must NOT start with 0).\nLeave blank for a random 4-digit PIN.`, '');
     if (want === null) return;
+    if (/^0/.test(want.trim())) { toast('PIN cannot start with 0. Please choose another.', 4000); return; }
     try {
       const r = await api('setPin', { name, pin: want });
       alert(`${r.name}'s new PIN is:  ${r.pin}\n\nPass it on now; it is not shown again. They can change it with the "Change PIN" button after logging in.`);
