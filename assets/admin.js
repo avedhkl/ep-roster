@@ -18,6 +18,11 @@ async function boot() {
   $('#nextM').onclick = () => load(shiftMonth(A.month, 1));
   $('#saveMonth').onclick = () => busy($('#saveMonth'), saveMonth);
   $('#genBtn').onclick = () => busy($('#genBtn'), generate);
+  $('#phFill').onclick = () => {
+    const cur = $('#phIn').value.split(/[,\s]+/).filter(Boolean).map(Number);
+    $('#phIn').value = [...new Set(cur.concat(klHolidays(A.month).map(h => h.d)))].sort((a, b) => a - b).join(', ');
+    toast('Added. Press Save to keep them.');
+  };
   $('#pdfBtn').onclick = () => window.open('print.html?month=' + encodeURIComponent(A.month), '_blank');
   $('#xlsBtn').onclick = () => busy($('#xlsBtn'), async () => { const f = await exportRosterXlsx(A.month); toast('Downloaded ' + f, 4000); });
   $('#reviewBtn').onclick = () => busy($('#reviewBtn'), review);
@@ -145,6 +150,14 @@ function renderImportResult(r) {
 function renderMonth() {
   const m = A.ov.meta;
   $('#phIn').value = m.public_holidays.join(', ');
+  const kl = klHolidays(A.month), missing = kl.filter(h => !m.public_holidays.includes(h.d));
+  $('#phHint').textContent = kl.length ? 'KL public holidays this month: ' + klHolidayText(kl) + (kl.some(h => h.name.endsWith('*')) ? '. * = date may still change.' : '')
+    : (Object.keys(KL_HOLIDAYS).some(k => k.startsWith(A.month.slice(0, 4))) ? 'No KL public holidays this month.' : 'No KL holiday list for this year yet: type the dates in.');
+  $('#phFill').classList.toggle('hidden', !missing.length);
+  if (!m.public_holidays.length && missing.length) {
+    $('#phIn').value = kl.map(h => h.d).join(', ');
+    $('#phHint').textContent += ' Filled in for you — press Save.';
+  }
   $('#dlIn').value = m.deadline.slice(0, 10);
   $('#openIn').checked = m.open;
   $('#awayList').innerHTML = A.ov.staff.filter(s => s.active).map(s => `
@@ -239,6 +252,14 @@ function renderStats(stats) {
 }
 
 async function generate() {
+  const m = A.ov && A.ov.meta, missing = m ? klHolidays(A.month).filter(h => !m.public_holidays.includes(h.d)) : [];
+  if (missing.length) {
+    if (confirm('These KL public holidays are not marked as PH for this month:\n' + klHolidayText(missing) +
+      '\n\nOK = mark them as PH, then generate.\nCancel = generate without them.')) {
+      await api('saveMonth', { month: A.month, fields: { public_holidays: [...new Set(m.public_holidays.concat(missing.map(h => h.d)))].sort((a, b) => a - b) } });
+      await load(A.month); showTab('roster');
+    }
+  }
   if (A.roster && A.roster.roster && !confirm('Generate a new draft? It replaces the current draft' + ($('#keepEdits').checked ? ' (your manual edits are kept as locks).' : '.'))) return;
   await api('generate', { month: A.month, keepEditsAsLocks: $('#keepEdits').checked });
   toast('Started. The draft appears here in 1–3 minutes.', 4000);

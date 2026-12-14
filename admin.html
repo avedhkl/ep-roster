@@ -69,6 +69,7 @@
         <h2>Month setup</h2>
         <label>Public holidays (day numbers, comma separated)</label>
         <input id="phIn" placeholder="e.g. 25">
+        <div class="row" style="margin:4px 0 8px"><span class="muted grow" id="phHint"></span><button id="phFill" class="hidden">Use KL holidays</button></div>
         <label>Request deadline</label>
         <input id="dlIn" type="date">
         <label><input type="checkbox" id="openIn" style="width:auto"> Requests open</label>
@@ -208,6 +209,7 @@
 </div>
 <script src="assets/config.js"></script>
 <script src="assets/api.js"></script>
+<script src="assets/holidays.js"></script>
 <script src="assets/xlsx-export.js"></script>
 <script src="assets/admin.js"></script>
 </body>
