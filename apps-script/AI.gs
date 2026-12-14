@@ -170,7 +170,7 @@ function botSystem_(month, who) {
 function botTool_(name, input, month, who) {
   var m = input.month || month;
   switch (name) {
-    case 'get_rules': return { config: getConfig_(), staff: readStaff_().map(function (s) { delete s.pin; delete s._row; return s; }) };
+    case 'get_rules': return { config: getConfig_(), staff: publicStaff_() };
     case 'update_rule':
       var cfg = getConfig_(), parts = input.path.split('.'), o = cfg;
       for (var i = 0; i < parts.length - 1; i++) { if (o[parts[i]] === undefined) o[parts[i]] = {}; o = o[parts[i]]; }

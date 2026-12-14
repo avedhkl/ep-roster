@@ -41,6 +41,7 @@ function writeStaffField_(name, changes) {
     if (col < 0 || k === 'name') return;
     var v = changes[k];
     if (k === 'posts_only' && Array.isArray(v)) v = v.join(',');
+    if (k === 'pin') { sh.getRange(s._row, col + 1).setNumberFormat('@'); }
     if (k === 'group' && !getConfig_().groups[v]) throw new Error('Unknown group ' + v);
     sh.getRange(s._row, col + 1).setValue(v === null ? '' : v);
   });

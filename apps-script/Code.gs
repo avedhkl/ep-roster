@@ -43,6 +43,8 @@ function routes_() {
   'saveMyRequests': { role: 'ep', fn: apiSaveMyRequests_ },
   'aiParseRequest': { role: 'ep', fn: apiAiParseRequest_ },
   'publishedRoster': { role: 'ep', fn: apiPublishedRoster_ },
+  'changeMyPin': { role: 'ep', fn: apiChangeMyPin_ },
+  'setPin': { role: 'admin', fn: apiSetPin_ },
   // roster maker
   'adminOverview': { role: 'admin', fn: apiAdminOverview_ },
   'saveMonth': { role: 'admin', fn: apiSaveMonth_ },
@@ -101,18 +103,66 @@ function apiStaffNames_() {
 function apiLogin_(b) {
   var name = String(b.name || '').trim(), pin = String(b.pin || '').trim();
   var s = readStaff_().filter(function (x) { return x.name.toLowerCase() === name.toLowerCase(); })[0];
-  var ok = s && s.active && String(s.pin) === pin && pin.length >= 4;
+  var ok = s && s.active && pin.length >= 4 && pinMatches_(s, pin);
   if (!ok) {
     Utilities.sleep(600);
     throw new Error('Name or PIN not recognised');
   }
+  var stored = s.pin;
+  if (stored.indexOf('h:') !== 0) {            // first login with a plain PIN typed into the Sheet: store it scrambled from now on
+    stored = pinHash_(s.name, pin);
+    writeStaffField_(s.name, { pin: stored });
+  }
   log_(s.name, 'login', '');
-  return { token: makeToken_(s.name, s.admin), name: s.name, admin: !!s.admin, group: s.group };
+  return { token: makeToken_(s.name, s.admin, stored), name: s.name, admin: !!s.admin, group: s.group };
 }
 
-function makeToken_(name, admin) {
+// ---------- PINs ----------
+/** PINs are kept as "h:" + an HMAC of name and PIN, never as plain text. A plain PIN typed into the Sheet by hand still works once. */
+function pinHash_(name, pin) {
+  return 'h:' + sign_(String(name).toLowerCase() + '|' + String(pin));
+}
+
+function pinMatches_(s, pin) {
+  var stored = String(s.pin || '');
+  if (!stored) return false;
+  return stored.indexOf('h:') === 0 ? stored === pinHash_(s.name, pin) : stored === String(pin);
+}
+
+function checkNewPin_(pin) {
+  pin = String(pin || '').trim();
+  if (pin.length < 4 || pin.length > 20) throw new Error('PIN must be 4 to 20 characters');
+  if (/\s/.test(pin)) throw new Error('PIN cannot contain spaces');
+  return pin;
+}
+
+/** Short fingerprint of the stored PIN, carried in the token: changing the PIN logs out other devices. */
+function pinVer_(stored) { return sign_('pv|' + String(stored || '')).slice(0, 10); }
+
+function apiChangeMyPin_(b, user) {
+  var s = readStaff_().filter(function (x) { return x.name === user.name; })[0];
+  if (!s || !pinMatches_(s, String(b.oldPin || '').trim())) { Utilities.sleep(600); throw new Error('Your current PIN is not correct'); }
+  var pin = checkNewPin_(b.newPin);
+  if (pin === String(b.oldPin || '').trim()) throw new Error('The new PIN is the same as the current one');
+  var stored = pinHash_(s.name, pin);
+  writeStaffField_(s.name, { pin: stored });
+  log_(s.name, 'pin-change', 'changed own PIN');
+  return { token: makeToken_(s.name, s.admin, stored) };
+}
+
+/** Roster maker sets (or randomises) someone's PIN. The new PIN is returned once so it can be passed on. */
+function apiSetPin_(b, user) {
+  var s = readStaff_().filter(function (x) { return x.name === b.name; })[0];
+  if (!s) throw new Error('No staff named ' + b.name);
+  var pin = String(b.pin || '').trim() ? checkNewPin_(b.pin) : String(Math.floor(1000 + Math.random() * 9000));
+  writeStaffField_(s.name, { pin: pinHash_(s.name, pin) });
+  log_(user.name, 'pin-reset', 'reset PIN for ' + s.name);
+  return { name: s.name, pin: pin };
+}
+
+function makeToken_(name, admin, storedPin) {
   var exp = Date.now() + 1000 * 60 * 60 * 24 * 14; // 14 days
-  var payload = Utilities.base64EncodeWebSafe(JSON.stringify({ n: name, a: !!admin, e: exp }));
+  var payload = Utilities.base64EncodeWebSafe(JSON.stringify({ n: name, a: !!admin, e: exp, v: pinVer_(storedPin) }));
   return payload + '.' + sign_(payload);
 }
 
@@ -124,6 +174,7 @@ function verifyToken_(tok) {
   if (p.e < Date.now()) return null;
   var s = readStaff_().filter(function (x) { return x.name === p.n; })[0];
   if (!s || !s.active) return null;
+  if (p.v && p.v !== pinVer_(s.pin)) return null;   // PIN changed since this login
   return { name: s.name, admin: !!s.admin, role: s.admin ? 'admin' : 'ep', group: s.group };
 }
 

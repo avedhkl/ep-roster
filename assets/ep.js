@@ -7,7 +7,7 @@ init();
 async function init() {
   if (!Store.token) return showLogin();
   showApp();
-  await loadMonth(null);
+  try { await loadMonth(null); } catch (e) { toast(e.message, 4000); }   // an expired login reloads to the login screen
 }
 
 async function showLogin() {
@@ -33,6 +33,19 @@ function showApp() {
   $('#logout').classList.remove('hidden');
   if (u.admin) $('#adminLink').classList.remove('hidden');
   $('#logout').onclick = () => { Store.token = ''; Store.user = null; location.reload(); };
+  $('#pinBtn').classList.remove('hidden');
+  $('#pinBtn').onclick = () => { ['#pinOld', '#pinNew', '#pinNew2'].forEach(x => { $(x).value = ''; }); $('#pinDlg').classList.remove('hidden'); $('#pinOld').focus(); };
+  $('#pinClose').onclick = () => $('#pinDlg').classList.add('hidden');
+  $('#pinDlg').onclick = e => { if (e.target.id === 'pinDlg') $('#pinDlg').classList.add('hidden'); };
+  $('#pinSave').onclick = () => busy($('#pinSave'), async () => {
+    const a = $('#pinNew').value, b = $('#pinNew2').value;
+    if (a !== b) throw new Error('The two new PINs do not match');
+    if (a.trim().length < 4) throw new Error('PIN must be at least 4 characters');
+    const r = await api('changeMyPin', { oldPin: $('#pinOld').value, newPin: a });
+    Store.token = r.token;
+    $('#pinDlg').classList.add('hidden');
+    toast('PIN changed');
+  });
   $('#reqView').classList.remove('hidden');
   $$('.tabs button').forEach(b => b.onclick = () => {
     $$('.tabs button').forEach(x => x.classList.toggle('on', x === b));

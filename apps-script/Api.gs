@@ -66,7 +66,7 @@ function apiAdminOverview_(b) {
   return {
     meta: meta, codes: CODES,
     staff: staff.map(function (s) {
-      return { name: s.name, group: s.group, active: s.active, admin: s.admin, pin: s.pin,
+      return { name: s.name, group: s.group, active: s.active, admin: s.admin, pin_set: !!s.pin,
         pm_max_month: s.pm_max_month, can_weday: s.can_weday, posts_only: s.posts_only, note: s.note,
         submitted: !!reqs[s.name], updated: reqs[s.name] ? reqs[s.name].updated : null, away: meta.away[s.name] || '' };
     }),
@@ -83,7 +83,11 @@ function apiSaveMonth_(b, user) {
   return monthMeta_(b.month);
 }
 
-function apiGetConfig_() { return { config: getConfig_(), staff: readStaff_(), import_sheet_id: setting_('import_sheet_id', '') }; }
+function publicStaff_() {
+  return readStaff_().map(function (s) { var o = {}; Object.keys(s).forEach(function (k) { if (k !== 'pin' && k !== '_row') o[k] = s[k]; }); o.pin_set = !!s.pin; return o; });
+}
+
+function apiGetConfig_() { return { config: getConfig_(), staff: publicStaff_(), import_sheet_id: setting_('import_sheet_id', '') }; }
 
 function apiSaveConfig_(b, user) {
   saveConfig_(b.config, user.name, b.reason || 'edited in console');
@@ -95,20 +99,20 @@ function apiSaveStaff_(b, user) {
   var s = b.staff || {};
   if (b.add) {
     if (readStaff_().some(function (x) { return x.name.toLowerCase() === String(s.name).toLowerCase(); })) throw new Error('Name already exists');
-    var pin = s.pin || String(Math.floor(1000 + Math.random() * 9000));
-    sheet_('Staff').appendRow([s.name, s.group || 'C', pin, true, !!s.admin, s.pm_max_month === undefined ? '' : s.pm_max_month,
+    var pin = s.pin ? checkNewPin_(s.pin) : String(Math.floor(1000 + Math.random() * 9000));
+    sheet_('Staff').appendRow([s.name, s.group || 'C', pinHash_(s.name, pin), true, !!s.admin, s.pm_max_month === undefined ? '' : s.pm_max_month,
       s.can_weday === undefined ? '' : s.can_weday, (s.posts_only || []).join(','), s.note || '']);
-    sheet_('Staff').getRange(sheet_('Staff').getLastRow(), 3).setNumberFormat('@').setValue(pin);
     dirty_('Staff');
     log_(user.name, 'staff-add', s.name);
+    return { staff: publicStaff_(), new_pin: pin, name: s.name };
   } else {
     var ch = {};
     Object.keys(s).forEach(function (k) { if (k !== 'name') ch[k] = s[k]; });
-    if (ch.reset_pin) { ch.pin = String(Math.floor(1000 + Math.random() * 9000)); delete ch.reset_pin; }
+    delete ch.pin; delete ch.reset_pin;   // PINs change only through setPin / changeMyPin
     writeStaffField_(s.name, ch);
     log_(user.name, 'staff', s.name + ' ' + JSON.stringify(ch));
   }
-  return readStaff_();
+  return { staff: publicStaff_() };
 }
 
 function apiSaveRequestsFor_(b, user) {

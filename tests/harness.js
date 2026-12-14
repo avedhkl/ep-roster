@@ -163,7 +163,7 @@ vm.runInContext(`saveMonth_('2026-12', { public_holidays: [25], deadline: '2026-
 ctx.__reqs = sample.requests;
 vm.runInContext(`Object.keys(__reqs).forEach(function(n){ saveRequests_('2026-12', n, __reqs[n], '', 'seed'); });`, ctx);
 // known PINs for tests
-vm.runInContext(`writeStaffField_('Zuhailah', {pin: '1111'}); writeStaffField_('Khairul', {pin: '2222'}); writeStaffField_('Aida', {pin: '3333'});`, ctx);
+vm.runInContext(`writeStaffField_('Zuhailah', {pin: '1111'}); writeStaffField_('Khairul', {pin: '2222'}); writeStaffField_('Aida', {pin: '3333'}); writeStaffField_('Jessica', {pin: '1111'});`, ctx);
 
 // December 2026 is meant to already be a published roster (like real life), so solve and publish it now,
 // synchronously, with the real solver — the same way run_from_api.py is run locally (--input/--output, no HTTP).

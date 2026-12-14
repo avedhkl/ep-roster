@@ -310,7 +310,7 @@ async function loadStaff() {
   const r = await api('getConfig');
   A.cfg = r.config;
   const groups = Object.keys(r.config.groups);
-  let h = '<table><thead><tr><th>Name</th><th>Group</th><th>Active</th><th>Roster maker</th><th>PM max / month</th><th>Weekend 1st call</th><th>Posts only</th><th>Note</th><th>PIN</th></tr></thead><tbody>';
+  let h = '<table><thead><tr><th>Name</th><th>Group</th><th>Active</th><th>Roster maker</th><th>PM max / month</th><th>Weekend 1st call</th><th>Posts only</th><th>Note</th><th>PIN (hidden)</th></tr></thead><tbody>';
   r.staff.forEach(s => {
     h += `<tr data-name="${esc(s.name)}"><td>${esc(s.name)}</td>
       <td><select data-f="group">${groups.map(g => `<option ${g === s.group ? 'selected' : ''}>${g}</option>`).join('')}</select></td>
@@ -320,7 +320,7 @@ async function loadStaff() {
       <td><select data-f="can_weday"><option value="" ${s.can_weday === null ? 'selected' : ''}>group default</option><option value="true" ${s.can_weday === true ? 'selected' : ''}>yes</option><option value="false" ${s.can_weday === false ? 'selected' : ''}>no</option></select></td>
       <td><input data-f="posts_only" value="${esc((s.posts_only || []).join(','))}" style="width:110px" placeholder="all posts"></td>
       <td><input data-f="note" value="${esc(s.note)}" style="min-width:160px"></td>
-      <td>${esc(s.pin)} <button data-reset style="padding:2px 6px;font-size:11px">new PIN</button></td></tr>`;
+      <td>${s.pin_set ? '••••' : '<span class="stat-bad">none</span>'} <button data-reset style="padding:2px 6px;font-size:11px">Set PIN</button></td></tr>`;
   });
   $('#staffTbl').innerHTML = h + '</tbody></table>';
   $$('#staffTbl [data-f]').forEach(el => el.onchange = async () => {
@@ -333,8 +333,13 @@ async function loadStaff() {
   });
   $$('#staffTbl [data-reset]').forEach(b => b.onclick = async () => {
     const name = b.closest('tr').dataset.name;
-    if (!confirm('Give ' + name + ' a new PIN?')) return;
-    await api('saveStaff', { staff: { name, reset_pin: true } }); loadStaff();
+    const want = prompt(`New PIN for ${name} (4–20 characters).\nLeave blank for a random 4-digit PIN.`, '');
+    if (want === null) return;
+    try {
+      const r = await api('setPin', { name, pin: want });
+      alert(`${r.name}'s new PIN is:  ${r.pin}\n\nPass it on now; it is not shown again. They can change it with the "Change PIN" button after logging in.`);
+      loadStaff();
+    } catch (e) { toast(e.message, 4000); }
   });
   renderRulesForm();
 }
@@ -342,8 +347,9 @@ async function loadStaff() {
 async function addStaff() {
   const name = $('#newName').value.trim();
   if (!name) return toast('Type a name');
-  await api('saveStaff', { add: true, staff: { name, group: $('#newGroup').value } });
-  $('#newName').value = ''; toast('Added ' + name); loadStaff();
+  const r = await api('saveStaff', { add: true, staff: { name, group: $('#newGroup').value } });
+  $('#newName').value = ''; loadStaff();
+  alert(`Added ${name}. Their PIN is:  ${r.new_pin}\n\nPass it on now; it is not shown again.`);
 }
 
 // ---------- Rules form (edits A.cfg in place; JSON advanced box is just another way to load into it) ----------

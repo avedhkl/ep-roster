@@ -12,6 +12,7 @@
   <h1>EP Roster · ETD HKL</h1>
   <span class="who" id="who"></span>
   <a id="adminLink" class="hidden" href="admin.html"><button>Roster maker</button></a>
+  <button id="pinBtn" class="hidden">Change PIN</button>
   <button id="logout" class="hidden">Log out</button>
 </header>
 
@@ -23,7 +24,7 @@
     <select id="name"><option value="">Loading…</option></select>
     <label for="pin">PIN</label>
     <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8">
-    <p class="muted">Your PIN is given by the roster maker. Ask Dr Zuhailah if you don't have one.</p>
+    <p class="muted">Your PIN is given by the roster maker. Forgot it? Ask Dr Zuhailah or Dr Khairul to reset it.</p>
     <button class="primary" id="loginBtn" style="width:100%">Log in</button>
   </section>
 
@@ -88,6 +89,18 @@
       <button class="primary grow" id="pickOk">Set</button>
       <button id="pickClear">Clear day</button>
     </div>
+  </div>
+</div>
+
+<!-- change PIN -->
+<div class="sheet-bg hidden" id="pinDlg">
+  <div class="sheet">
+    <div class="row"><h2 class="grow" style="margin:0">Change your PIN</h2><button class="ghost" id="pinClose">Close</button></div>
+    <label for="pinOld">Current PIN</label><input id="pinOld" type="password" autocomplete="current-password" maxlength="20">
+    <label for="pinNew">New PIN (4–20 characters, numbers or letters)</label><input id="pinNew" type="password" autocomplete="new-password" maxlength="20">
+    <label for="pinNew2">New PIN again</label><input id="pinNew2" type="password" autocomplete="new-password" maxlength="20">
+    <p class="muted">Changing your PIN logs you out on your other phones or computers. Forgot it? Ask Dr Zuhailah or Dr Khairul to reset it.</p>
+    <button class="primary" id="pinSave" style="width:100%">Save new PIN</button>
   </div>
 </div>
 
