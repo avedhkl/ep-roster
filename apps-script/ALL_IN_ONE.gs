@@ -1417,6 +1417,18 @@ var DEFAULT_CONFIG = {
     FC: { groups: ['A', 'B'], exclude: ['Alzamani', 'Hidayah'] },
     SC: { groups: ['C', 'C+'], exclude: [] }
   },
+  print: {
+    notes: [
+      'All referrals external 8 AM - 3 PM will be received by first call and after 3 PM till 10 PM by second call EP',
+      'Referrals after 10PM and during weekend are to the EP R1',
+      'All passing over AM shift will be done at 3pm',
+      'EP first and second call responsible to manage department during capacity surge'
+    ],
+    signatures: [
+      { name: 'Dr Zuhailah Abd Ghani.', title: 'Pakar Perunding Perubatan Kecemasan' },
+      { name: 'Datuk Dr Alzamani Bin Mohammad Idrose @Ghouse', title: 'Ketua Jabatan Kecemasan & Trauma' }
+    ]
+  },
   pm_per_week_max_nonconsultant: 1,
   pm_per_week_hard_max: 2,
   weights: { want: 60, quota: 120, fri_rule: 45, fri_required: 90, pm_week: 40, pm_then_am: 12, gap2: 8, oh_nonA: 3,

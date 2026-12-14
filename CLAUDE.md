@@ -60,6 +60,7 @@ Monthly Emergency Physician (EP) shift roster for ETD HKL.
 - **Pre-roster tab**: `setOverride` fixes a cell (lock N/AM/PM/OH/WEDAY/OC) or marks it off. Fixed cells beat that day's request in the solver and validators. "Off" counts as a day off.
 - **Solver fallback**: if the month is infeasible, `run_from_api.py` re-solves with `relax=True` (no-call/course/AM-only/no-AM become heavy penalties; leave stays hard). The broken requests show as rule errors.
 - **Caching**: `rows_()` is memoised per request; Staff and Settings are also in CacheService for 5 minutes, cleared by `dirty_()` on writes and by the `onEdit` trigger on manual edits.
+- **PDF export**: `print.html?month=YYYY-MM` (+ `assets/print.js`, `assets/print.css`) draws the HKL roster PDF layout from `getRoster` + `getConfig`: page 1 is the roster (A4 landscape, shrunk to fit), page 2 the per-EP counts. The browser's Save as PDF makes the file. Footer notes and signatures are in `config.print` (defaults in print.js and `DEFAULT_CONFIG`). Test: `python tests/pdf_test.py out.pdf` with the harness running.
 - **Apps Script scopes**: full `spreadsheets` (SpreadsheetApp.openById does not accept `spreadsheets.readonly`). Never call `Session.getEffectiveUser()`; it needs a scope we don't request.
 
 ## Testing (no Google or Claude access needed)

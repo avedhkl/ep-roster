@@ -18,6 +18,7 @@ async function boot() {
   $('#nextM').onclick = () => load(shiftMonth(A.month, 1));
   $('#saveMonth').onclick = () => busy($('#saveMonth'), saveMonth);
   $('#genBtn').onclick = () => busy($('#genBtn'), generate);
+  $('#pdfBtn').onclick = () => window.open('print.html?month=' + encodeURIComponent(A.month), '_blank');
   $('#reviewBtn').onclick = () => busy($('#reviewBtn'), review);
   $('#pubBtn').onclick = () => busy($('#pubBtn'), publish);
   $('#eBtn').onclick = () => busy($('#eBtn'), quickEdit);
@@ -170,6 +171,7 @@ async function loadRoster() {
     const mi = await api('monthInfo', { month: A.month });
     if (mi.status !== 'generating') { clearInterval(A.poll); toast('Roster run finished: ' + mi.status_detail, 4000); loadRoster(); }
   }, 10000);
+  $('#pdfBtn').classList.toggle('hidden', !r.roster);
   if (!r.roster) { $('#rosterArea').classList.add('hidden'); $('#rFacts').innerHTML = ''; return; }
   $('#rosterArea').classList.remove('hidden');
   const res = r.roster.result, wants = res.wants || [];

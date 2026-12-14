@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EP Roster · print</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%231f4e78%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-size=%2716%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Arial%27%3EEP%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/print.css">
+</head>
+<body>
+<div class="bar noprint">
+  <b id="barTitle">Preparing roster…</b>
+  <span id="barNote" class="muted"></span>
+  <span class="grow"></span>
+  <button id="printBtn" disabled>Save as PDF / Print</button>
+  <a href="admin.html"><button>Back to console</button></a>
+</div>
+<div id="hint" class="hint noprint">In the print window choose <b>Save as PDF</b>, paper <b>A4</b>, layout <b>Landscape</b>, margins <b>Default</b>, and tick <b>Background graphics</b> so the colours print.</div>
+<div id="err" class="hint bad noprint" style="display:none"></div>
+
+<section class="page" id="page1">
+  <div class="fit" id="fit1">
+    <div class="title">
+      <div class="t1" id="t1"></div>
+      <div class="t2">Emergency and Trauma Department, Hospital Kuala Lumpur</div>
+      <div class="draft" id="draft"></div>
+    </div>
+    <table class="ros" id="ros"></table>
+    <div class="foot">
+      <div class="notes" id="notes"></div>
+      <div class="sigs" id="sigs"></div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="page2">
+  <div class="fit" id="fit2">
+    <div class="p2">
+      <table class="sum" id="sum"></table>
+      <div class="side" id="side"></div>
+    </div>
+  </div>
+</section>
+
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/print.js"></script>
+</body>
+</html>

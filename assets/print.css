@@ -1,0 +1,59 @@
+/* Print layout matching the HKL EP roster PDF: A4 landscape, page 1 roster, page 2 counts. */
+@page { size: A4 landscape; margin: 7mm; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #000; background: #e9edf1; }
+.noprint { font-family: system-ui, Arial, sans-serif; }
+.bar { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; align-items: center; padding: 10px 16px; background: #1f4e78; color: #fff; }
+.bar .grow { flex: 1; }
+.bar button { font: inherit; padding: 7px 14px; border-radius: 7px; border: 1px solid #fff; background: #fff; color: #1f4e78; cursor: pointer; }
+.bar .muted { opacity: .85; font-size: 13px; }
+.hint { max-width: 283mm; margin: 10px auto 0; background: #fff8e5; color: #6b4a00; padding: 8px 12px; border-radius: 6px; font-size: 13px; }
+.hint.bad { background: #fde8e6; color: #8a1c15; }
+
+/* A4 landscape printable area: 297-14 = 283mm wide, 210-14 = 196mm high */
+.page { width: 283mm; height: 196mm; margin: 12px auto; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.15); overflow: hidden; position: relative; }
+.fit { transform-origin: top left; width: 283mm; }
+
+.title { text-align: center; margin: 1mm 0 2.5mm; position: relative; }
+.title .t1 { font-weight: 700; font-size: 10pt; }
+.title .t2 { font-weight: 700; font-size: 8.5pt; margin-top: 1mm; }
+.title .draft { position: absolute; right: 0; top: 0; color: #c00000; font-weight: 700; font-size: 9pt; }
+
+table { border-collapse: collapse; table-layout: fixed; }
+.ros { width: 100%; font-size: 5.6pt; }
+.ros th, .ros td { border: 0.6pt solid #000; padding: 0.5mm 0.6mm; text-align: center; vertical-align: middle; font-weight: 700; line-height: 1.15; word-wrap: break-word; }
+.ros th { background: #558ED5; font-size: 5.4pt; }
+.ros td.left { text-align: left; font-weight: 700; }
+.ros td.d { background: #558ED5; }
+.ros tr.we td { background: #A6C9EB; }
+.ros tr.we td.vv { background: #A6C9EB; }
+.ros td.grey { background: #7F7F7F; }
+.ros th.r1 { background: #FF0000; } .ros th.r2 { background: #FDA117; } .ros th.g { background: #62FF24; }
+.ros th.c { background: #00B0F0; } .ros th.y { background: #FFFF00; } .ros th.n { background: #FF0000; }
+.ros th u { text-decoration: underline; }
+
+.foot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 4mm; gap: 6mm; }
+.notes { width: 95mm; font-size: 5.6pt; font-weight: 700; }
+.notes div { background: #A6A6A6; border: 0.5pt solid #7f7f7f; padding: 1.4mm 1.5mm; margin-bottom: 0.8mm; }
+.sigs { display: flex; gap: 14mm; font-size: 6pt; font-weight: 700; padding-bottom: 2mm; }
+.sigs .s { text-align: left; }
+.sigs .line { margin-bottom: 1.5mm; letter-spacing: 0.5pt; }
+
+/* page 2 */
+.p2 { display: flex; gap: 10mm; align-items: flex-start; padding-top: 2mm; }
+.sum { font-size: 6pt; }
+.sum th, .sum td { border: 0.6pt solid #000; text-align: center; vertical-align: middle; font-weight: 700; padding: 0.6mm 0.5mm; height: 5.2mm; }
+.sum th { background: #F4B084; font-size: 5.6pt; line-height: 1.15; height: 11mm; }
+.sum td.name { text-align: left; padding-left: 1.5mm; }
+.sum .na { background: #BFBFBF !important; color: transparent; }
+.side { font-size: 6pt; font-weight: 700; }
+.side table td { border: 0.6pt solid #000; padding: 1.2mm 1.5mm; }
+.side .h { background: #C55A11; color: #fff; }
+.side .v { background: #FFD966; }
+
+@media print {
+  body { background: #fff; }
+  .noprint { display: none !important; }
+  .page { margin: 0; box-shadow: none; page-break-after: always; break-after: page; }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+}
