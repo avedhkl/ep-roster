@@ -1403,10 +1403,13 @@ function publishRosterTab_(month) {
   sh = ss.insertSheet(title, 0);
   var monName = Utilities.formatDate(new Date(meta.year, meta.mon - 1, 1), 'Asia/Kuala_Lumpur', 'MMMM yyyy').toUpperCase();
   var nc = COLS.length;
-  sh.getRange(1, 1).setValue('EMERGENCY PHYSICIAN ' + monName + ' ROSTER').setFontSize(14).setFontWeight('bold');
-  sh.getRange(2, 1).setValue('Emergency and Trauma Department, Hospital Kuala Lumpur').setFontWeight('bold');
-  sh.getRange(1, 1, 1, nc).merge().setHorizontalAlignment('center');
-  sh.getRange(2, 1, 1, nc).merge().setHorizontalAlignment('center');
+  // The title spans columns 3..nc, not 1..nc: columns 1-2 (Date/Day) are frozen below, and a
+  // merge can't cross a frozen-column boundary - Sheets refuses setFrozenColumns in that case.
+  sh.getRange(1, 1, 2, 2).merge();
+  sh.getRange(1, 3).setValue('EMERGENCY PHYSICIAN ' + monName + ' ROSTER').setFontSize(14).setFontWeight('bold');
+  sh.getRange(2, 3).setValue('Emergency and Trauma Department, Hospital Kuala Lumpur').setFontWeight('bold');
+  sh.getRange(1, 3, 1, nc - 2).merge().setHorizontalAlignment('center');
+  sh.getRange(2, 3, 1, nc - 2).merge().setHorizontalAlignment('center');
   var h1 = COLS.map(function (c) { return c.h1; }), h2 = COLS.map(function (c) { return c.h2; });
   sh.getRange(4, 1, 2, nc).setValues([h1, h2]).setFontWeight('bold').setFontSize(9).setWrap(true)
     .setHorizontalAlignment('center').setVerticalAlignment('middle').setBackground(HEAD_BLUE);
