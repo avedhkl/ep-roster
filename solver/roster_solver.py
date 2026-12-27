@@ -154,7 +154,11 @@ def solve(inp, time_limit=90, workers=8, relax=False):
             if 'AMONLY' in r:
                 for s in PM_POSTS + ['N', 'OC']:
                     if (p, d, s) in x: block(x[p, d, s])
-            if not is_we[d] and not ({'LEAVE', 'POST', 'ACT'} & set(r)) and (p, d) not in off_cells:
+            # Only Group A (consultants) default to Office Hour when not on a named post —
+            # that's what OH is for. B/C/C+ simply get a rest day when not posted/on-call,
+            # same as weekends; forcing everyone to "work something" dumped the department's
+            # surplus into the uncapped OH slot every weekday.
+            if not is_we[d] and S[p]['group'] == 'A' and not ({'LEAVE', 'POST', 'ACT'} & set(r)) and (p, d) not in off_cells:
                 prev = callb[p, d - 1] if d > 1 else 0
                 mdl.Add(sum(x[p, d, s] for s in shifts) + prev >= 1)
 
