@@ -634,12 +634,15 @@ function openCell(name, day) {
     (f ? `<br>Fixed now: <b>${f === 'OFF' ? 'off' : esc(FIX_LABEL[f] || f)}</b>` : '');
   const opts = we ? ['WEDAY', 'OC'] : ['N', 'AM', 'PM', 'OH'];
   $('#ceShifts').innerHTML = opts.map(k => `<button data-k="${k}" class="${f === k ? 'sel' : ''}"><span class="lock">${FIX_SHORT[k]}</span><span>${FIX_LABEL[k]}</span></button>`).join('');
-  const set = (kind, shift) => busy($('#ceClear'), async () => {
-    const out = await api('setOverride', { month: A.month, name, day, kind, shift });
+  const set = (kind, shift, reason) => busy($('#ceClear'), async () => {
+    const out = await api('setOverride', { month: A.month, name, day, kind, shift, reason });
     A.ov.overrides = out.overrides; $('#cellEd').classList.add('hidden'); renderPre();
   });
   $$('#ceShifts button').forEach(b => b.onclick = () => set('lock', b.dataset.k));
-  $('#ceOff').onclick = () => set('off', null);
+  $('#ceOff').onclick = () => {
+    const reason = (prompt(`Why is ${name} off day ${day}? (optional \u2014 e.g. "course", "meeting". Shows on the roster as "Other activities". Leave blank for a plain day off.)`, '') || '').trim();
+    set('off', null, reason);
+  };
   $('#ceClear').onclick = () => set('clear', null);
   $('#ceEditReq').onclick = async () => { $('#cellEd').classList.add('hidden'); await editRequestFor(name, day); renderPre(); };
   $('#cellEd').classList.remove('hidden');

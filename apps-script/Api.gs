@@ -359,7 +359,7 @@ function buildSolverInput_(month) {
   var names = staff.map(function (s) { return s.name; });
   var reqs = readRequests_(month), requests = {};
   Object.keys(reqs).forEach(function (n) { if (names.indexOf(n) >= 0) requests[n] = reqs[n].days; });
-  var overrides = readOverrides_(month).map(function (o) { return { name: o.name, day: o.day, shift: o.shift, kind: o.kind }; });
+  var overrides = readOverrides_(month).map(function (o) { return { name: o.name, day: o.day, shift: o.shift, kind: o.kind, reason: o.reason }; });
   return { month: month, public_holidays: meta.public_holidays, config: cfg, staff: staff, requests: requests,
     overrides: overrides, away: meta.away };
 }

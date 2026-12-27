@@ -93,6 +93,16 @@ function personStats_(inp, assign) {
 function rosterExtras_(inp, assign) {
   var c = calInfo_(inp), duty = dutyMap_(assign), order = inp.staff.map(function (s) { return s.name; });
   var out = {}, vcount = {};
+  // An "off" fixed in Pre-roster (no request behind it) with a real reason - e.g. a course
+  // the roster maker entered directly instead of through the EP's own request - should still
+  // show up as an activity, not just vanish the person from the roster with no explanation.
+  var offByDay = {};
+  (inp.overrides || []).forEach(function (o) {
+    if (o.kind === 'forbid' && !o.shift && o.reason && o.reason !== 'pre-roster: off') {
+      offByDay[o.day] = offByDay[o.day] || {};
+      offByDay[o.day][o.name] = o.reason;
+    }
+  });
   c.meta.days.forEach(function (di) {
     var d = di.day, e = { post: [], vvip: '', activities: [], leave: [] };
     order.forEach(function (p) {
@@ -100,6 +110,7 @@ function rosterExtras_(inp, assign) {
       if (prev === 'N' || prev === 'OC') e.post.push(p);
       var r = ((inp.requests || {})[p] || {})[d] || ((inp.requests || {})[p] || {})[String(d)];
       if (r && r.code === 'CRS') e.activities.push(p + ': ' + (r.note || 'course'));
+      else if (!r && (offByDay[d] || {})[p]) e.activities.push(p + ': ' + offByDay[d][p]);
       if (r && LEAVE_CODES.indexOf(r.code) >= 0) e.leave.push(r.code === 'AL' ? p : p + ' (' + (r.code === 'LV' ? (r.note || 'leave') : r.code) + ')');
     });
     var cand = order.filter(function (p) {
