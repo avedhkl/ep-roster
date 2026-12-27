@@ -259,7 +259,8 @@ function matchStaffName(raw) {
 }
 
 function parseFinalRosterFile(ws, meta) {
-  const H2 = 6, assign = {}, unmatched = new Set();
+  const H2 = 6, assign = {}, activities = {}, leave = {}, unmatched = new Set();
+  const actCol = XL.cols.findIndex(c => c.x === 'activities'), leaveCol = XL.cols.findIndex(c => c.x === 'leave');
   meta.days.forEach(di => {
     const d = di.day, we = di.weekend || di.ph, row = ws.getRow(H2 + d), lst = [];
     XL.cols.forEach((c, i) => {
@@ -275,8 +276,12 @@ function parseFinalRosterFile(ws, meta) {
       });
     });
     assign[String(d)] = lst;
+    // Other Activities / Annual Leave: take her text as-is, including a cell she left blank
+    // on purpose, instead of recomputing it from requests - these two columns are hers now.
+    activities[String(d)] = xlCellText(row.getCell(actCol + 1)).trim();
+    leave[String(d)] = xlCellText(row.getCell(leaveCol + 1)).trim();
   });
-  return { assign, unmatched: [...unmatched] };
+  return { assign, activities, leave, unmatched: [...unmatched] };
 }
 
 async function uploadFinalRoster() {
@@ -291,11 +296,11 @@ async function uploadFinalRoster() {
     const ws = wb.getWorksheet('Roster');
     if (!ws) throw new Error('No "Roster" sheet found in that file \u2014 upload the file from "Export Excel", edited, not a different file.');
     const meta = A.roster ? A.roster.meta : (await api('getRoster', { month: A.month })).meta;
-    const { assign, unmatched } = parseFinalRosterFile(ws, meta);
+    const { assign, activities, leave, unmatched } = parseFinalRosterFile(ws, meta);
     if (unmatched.length && !confirm(`These names in the file don't match any active EP and will be left out:\n${unmatched.join(', ')}\n\nContinue anyway?`)) return;
     const total = Object.values(assign).reduce((a, l) => a + l.length, 0);
-    if (!confirm(`Upload this as the finalized roster for ${monthLabel(A.month)} (${total} shifts read from the file)? It replaces the current draft and publishes immediately \u2014 EPs will see it right away. Other Activities/Leave still come from requests, same as usual.`)) return;
-    await api('uploadRoster', { month: A.month, assign });
+    if (!confirm(`Upload this as the finalized roster for ${monthLabel(A.month)} (${total} shifts read from the file)? It replaces the current draft and publishes immediately \u2014 EPs will see it right away, including your Other Activities/Leave columns exactly as typed in the file.`)) return;
+    await api('uploadRoster', { month: A.month, assign, activities, leave });
     toast('Finalized roster published');
     await loadRoster();
   } catch (e) { toast(e.message, 5000); }

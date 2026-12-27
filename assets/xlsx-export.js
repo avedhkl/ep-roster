@@ -116,7 +116,10 @@ function buildRosterWorkbook(r, cfg, staffAll) {
   ws.getRow(H1).height = 18; ws.getRow(H2).height = 46;
 
   const sortNames = ns => ns.sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  const groupAct = items => { const by = {}, o = []; items.forEach(it => { const i = it.indexOf(': '); if (i < 0) return; const w = it.slice(i + 2).trim(); if (!by[w]) { by[w] = []; o.push(w); } by[w].push(it.slice(0, i)); }); return o.map(w => `${w} : ${by[w].join(', ')}.`).join(' '); };
+  // Items are usually "Name: reason" and get grouped by reason; a plain line with no "Name: "
+  // prefix (e.g. free text typed straight into Other Activities before a re-export) is kept as-is
+  // instead of being silently dropped.
+  const groupAct = items => { const by = {}, o = [], raw = []; items.forEach(it => { const i = it.indexOf(': '); if (i < 0) { if (it.trim()) raw.push(it.trim()); return; } const w = it.slice(i + 2).trim(); if (!by[w]) { by[w] = []; o.push(w); } by[w].push(it.slice(0, i)); }); return o.map(w => `${w} : ${by[w].join(', ')}.`).concat(raw).join(' '); };
   const first = H2 + 1, last = H2 + nd;
   meta.days.forEach(di => {
     const d = di.day, row = ws.getRow(H2 + d), we = di.weekend || di.ph, lst = assign[String(d)] || [], e = extras[d] || {};

@@ -514,6 +514,14 @@ function apiUploadRoster_(b, user) {
   if (!assign || typeof assign !== 'object' || !Object.keys(assign).length) throw new Error('No roster data in the upload');
   var inp = buildSolverInput_(month);
   var extras = rosterExtras_(inp, assign);
+  // Other Activities / Annual Leave: once she's finalizing by hand, her text in those two
+  // columns (including a cell she cleared on purpose) replaces what the app would compute -
+  // same treatment as the shift columns, not just "fill it in for her" like a solver draft.
+  var actText = b.activities || {}, leaveText = b.leave || {};
+  Object.keys(extras).forEach(function (d) {
+    if (actText[d] !== undefined) extras[d].activities = actText[d] ? [actText[d]] : [];
+    if (leaveText[d] !== undefined) extras[d].leave = leaveText[d] ? [leaveText[d]] : [];
+  });
   writeRoster_(month, { status: 'draft', result: { status: 'MANUAL', month: month, assign: assign, wants: [], extras: extras },
     review: null, edits: [], by: user.name, newVersion: true });
   archiveFinalRoster_(month, assign, extras, user.name);
