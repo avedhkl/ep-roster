@@ -25,6 +25,8 @@ async function boot() {
   };
   $('#pdfBtn').onclick = () => window.open('print.html?month=' + encodeURIComponent(A.month), '_blank');
   $('#xlsBtn').onclick = () => busy($('#xlsBtn'), async () => { const f = await exportRosterXlsx(A.month); toast('Downloaded ' + f, 4000); });
+  $('#finalRosterBtn').onclick = () => $('#finalRosterFile').click();
+  $('#finalRosterFile').onchange = () => busy($('#finalRosterBtn'), uploadFinalRoster);
   $('#reviewBtn').onclick = () => busy($('#reviewBtn'), review);
   $('#pubBtn').onclick = () => busy($('#pubBtn'), publish);
   $('#eBtn').onclick = () => busy($('#eBtn'), quickEdit);
@@ -232,6 +234,71 @@ function reviewFlags(review) {
 function renderGrid() {
   const r = A.roster;
   $('#rosterGrid').innerHTML = renderRosterTable(r.meta, r.roster.result.assign, r.roster.result.extras, { flags: reviewFlags(r.roster.review) });
+}
+
+// ---------- upload a hand-finalized roster (from the Export Excel file, edited) ----------
+function xlCellText(cell) {
+  const v = cell.value;
+  if (v == null) return '';
+  if (typeof v === 'string') return v;
+  if (v.richText) return v.richText.map(t => t.text).join('');
+  if (v.text != null) return String(v.text);
+  return String(v);
+}
+
+function matchStaffName(raw) {
+  const name = raw.trim();
+  if (!name) return null;
+  const staff = (A.ov.staff || []).filter(s => s.active);
+  const exact = staff.find(s => s.name === name);
+  if (exact) return exact.name;
+  const norm = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const n = norm(name);
+  const fuzzy = staff.find(s => norm(s.name) === n);
+  return fuzzy ? fuzzy.name : null;
+}
+
+function parseFinalRosterFile(ws, meta) {
+  const H2 = 6, assign = {}, unmatched = new Set();
+  meta.days.forEach(di => {
+    const d = di.day, we = di.weekend || di.ph, row = ws.getRow(H2 + d), lst = [];
+    XL.cols.forEach((c, i) => {
+      if (!c.k || c.k === 'DATE' || c.k === 'DAY') return;
+      const want = we && c.alt ? c.alt : c.k;
+      const raw = xlCellText(row.getCell(i + 1)).trim();
+      if (!raw) return;
+      raw.split(',').forEach(tok => {
+        tok = tok.trim();
+        if (!tok) return;
+        const name = matchStaffName(tok);
+        if (name) lst.push([want, name]); else unmatched.add(tok);
+      });
+    });
+    assign[String(d)] = lst;
+  });
+  return { assign, unmatched: [...unmatched] };
+}
+
+async function uploadFinalRoster() {
+  const file = $('#finalRosterFile').files[0];
+  $('#finalRosterFile').value = '';
+  if (!file) return;
+  try {
+    await loadExcelJS();
+    const buf = await file.arrayBuffer();
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf);
+    const ws = wb.getWorksheet('Roster');
+    if (!ws) throw new Error('No "Roster" sheet found in that file \u2014 upload the file from "Export Excel", edited, not a different file.');
+    const meta = A.roster ? A.roster.meta : (await api('getRoster', { month: A.month })).meta;
+    const { assign, unmatched } = parseFinalRosterFile(ws, meta);
+    if (unmatched.length && !confirm(`These names in the file don't match any active EP and will be left out:\n${unmatched.join(', ')}\n\nContinue anyway?`)) return;
+    const total = Object.values(assign).reduce((a, l) => a + l.length, 0);
+    if (!confirm(`Upload this as the finalized roster for ${monthLabel(A.month)} (${total} shifts read from the file)? It replaces the current draft and publishes immediately \u2014 EPs will see it right away. Other Activities/Leave still come from requests, same as usual.`)) return;
+    await api('uploadRoster', { month: A.month, assign });
+    toast('Finalized roster published');
+    await loadRoster();
+  } catch (e) { toast(e.message, 5000); }
 }
 
 function renderReview(rv) {

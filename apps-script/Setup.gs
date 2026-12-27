@@ -54,7 +54,7 @@ var SEED_STAFF = [
 function setup() {
   Object.keys(SHEETS).forEach(function (n) {
     var sh = sheet_(n);
-    if (['Months', 'Requests', 'Rosters', 'Overrides'].indexOf(n) >= 0) sh.getRange('A:A').setNumberFormat('@');
+    if (['Months', 'Requests', 'Rosters', 'Overrides', 'FinalRosters'].indexOf(n) >= 0) sh.getRange('A:A').setNumberFormat('@');
     if (n === 'Staff') sh.getRange('C:C').setNumberFormat('@');
   });
   var props = PropertiesService.getScriptProperties();

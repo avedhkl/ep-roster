@@ -13,7 +13,10 @@ var SHEETS = {
   Rosters: ['month', 'status', 'version', 'updated', 'by', 'result_json', 'review_json', 'edits_json', 'published_json', 'published_at'],
   Overrides: ['month', 'name', 'day', 'shift', 'kind', 'reason', 'by', 'created'],
   Questions: ['month', 'name', 'questions_json', 'source_json', 'status', 'answer', 'updated'],
-  Log: ['time', 'who', 'action', 'detail']
+  Log: ['time', 'who', 'action', 'detail'],
+  // Append-only archive of every hand-finalized roster ever uploaded, kept even after later
+  // months overwrite the single-row-per-month Rosters tab - a record to learn from later.
+  FinalRosters: ['month', 'assign_json', 'extras_json', 'by', 'at']
 };
 
 // ---------- HTTP entry points ----------
@@ -64,6 +67,7 @@ function routes_() {
   'answerQuestion': { role: 'admin', fn: apiAnswerQuestion_ },
   'dismissQuestion': { role: 'admin', fn: apiDismissQuestion_ },
   'setOverride': { role: 'admin', fn: apiSetOverride_ },
+  'uploadRoster': { role: 'admin', fn: apiUploadRoster_ },
   // GitHub Action
   'solverInput': { role: 'solver', fn: apiSolverInput_ },
   'solverResult': { role: 'solver', fn: apiSolverResult_ }

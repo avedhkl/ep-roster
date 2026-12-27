@@ -505,3 +505,27 @@ function apiSetOverride_(b, user) {
   }
   return { overrides: readOverrides_(month) };
 }
+
+/** The roster maker's own finalized roster (parsed client-side from an uploaded Excel file)
+    replaces the current draft and goes straight to publish - Other Activities/Leave still
+    come from rosterExtras_ (requests + off-overrides), not from the uploaded file. */
+function apiUploadRoster_(b, user) {
+  var month = b.month, assign = b.assign || {};
+  if (!assign || typeof assign !== 'object' || !Object.keys(assign).length) throw new Error('No roster data in the upload');
+  var inp = buildSolverInput_(month);
+  var extras = rosterExtras_(inp, assign);
+  writeRoster_(month, { status: 'draft', result: { status: 'MANUAL', month: month, assign: assign, wants: [], extras: extras },
+    review: null, edits: [], by: user.name, newVersion: true });
+  archiveFinalRoster_(month, assign, extras, user.name);
+  log_(user.name, 'upload-roster', month + ': ' + Object.keys(assign).length + ' days uploaded by hand');
+  return apiPublish_({ month: month }, user);
+}
+
+/** Append-only record of every finalized roster ever uploaded, for later research
+    (e.g. fairness carry-over across months) - never overwritten by later months. */
+function archiveFinalRoster_(month, assign, extras, who) {
+  var sh = sheet_('FinalRosters');
+  sh.getRange('A:A').setNumberFormat('@');
+  sh.appendRow([month, JSON.stringify(assign), JSON.stringify(extras), who, new Date()]);
+  dirty_('FinalRosters');
+}

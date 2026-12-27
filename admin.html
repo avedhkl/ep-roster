@@ -105,8 +105,11 @@
           <label class="row" style="margin:0;gap:4px"><input type="checkbox" id="keepEdits" style="width:auto" checked> keep my edits</label>
           <button id="pdfBtn" class="hidden">Export PDF</button>
           <button id="xlsBtn" class="hidden">Export Excel</button>
+          <input type="file" id="finalRosterFile" accept=".xlsx" class="hidden">
+          <button id="finalRosterBtn">Upload finalized roster</button>
           <button class="primary" id="genBtn">Generate roster</button>
         </div>
+        <p class="muted" style="margin-top:6px">"Upload finalized roster" takes a roster you finalized by hand in the Export Excel file and publishes it straight to EPs \u2014 the app still fills Other Activities/Leave from requests as usual.</p>
         <div id="rFacts" class="row" style="margin-top:10px"></div>
       </div>
       <div id="rosterArea" class="hidden">

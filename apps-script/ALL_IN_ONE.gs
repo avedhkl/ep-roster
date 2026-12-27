@@ -16,7 +16,10 @@ var SHEETS = {
   Rosters: ['month', 'status', 'version', 'updated', 'by', 'result_json', 'review_json', 'edits_json', 'published_json', 'published_at'],
   Overrides: ['month', 'name', 'day', 'shift', 'kind', 'reason', 'by', 'created'],
   Questions: ['month', 'name', 'questions_json', 'source_json', 'status', 'answer', 'updated'],
-  Log: ['time', 'who', 'action', 'detail']
+  Log: ['time', 'who', 'action', 'detail'],
+  // Append-only archive of every hand-finalized roster ever uploaded, kept even after later
+  // months overwrite the single-row-per-month Rosters tab - a record to learn from later.
+  FinalRosters: ['month', 'assign_json', 'extras_json', 'by', 'at']
 };
 
 // ---------- HTTP entry points ----------
@@ -67,6 +70,7 @@ function routes_() {
   'answerQuestion': { role: 'admin', fn: apiAnswerQuestion_ },
   'dismissQuestion': { role: 'admin', fn: apiDismissQuestion_ },
   'setOverride': { role: 'admin', fn: apiSetOverride_ },
+  'uploadRoster': { role: 'admin', fn: apiUploadRoster_ },
   // GitHub Action
   'solverInput': { role: 'solver', fn: apiSolverInput_ },
   'solverResult': { role: 'solver', fn: apiSolverResult_ }
@@ -981,6 +985,30 @@ function apiSetOverride_(b, user) {
   return { overrides: readOverrides_(month) };
 }
 
+/** The roster maker's own finalized roster (parsed client-side from an uploaded Excel file)
+    replaces the current draft and goes straight to publish - Other Activities/Leave still
+    come from rosterExtras_ (requests + off-overrides), not from the uploaded file. */
+function apiUploadRoster_(b, user) {
+  var month = b.month, assign = b.assign || {};
+  if (!assign || typeof assign !== 'object' || !Object.keys(assign).length) throw new Error('No roster data in the upload');
+  var inp = buildSolverInput_(month);
+  var extras = rosterExtras_(inp, assign);
+  writeRoster_(month, { status: 'draft', result: { status: 'MANUAL', month: month, assign: assign, wants: [], extras: extras },
+    review: null, edits: [], by: user.name, newVersion: true });
+  archiveFinalRoster_(month, assign, extras, user.name);
+  log_(user.name, 'upload-roster', month + ': ' + Object.keys(assign).length + ' days uploaded by hand');
+  return apiPublish_({ month: month }, user);
+}
+
+/** Append-only record of every finalized roster ever uploaded, for later research
+    (e.g. fairness carry-over across months) - never overwritten by later months. */
+function archiveFinalRoster_(month, assign, extras, who) {
+  var sh = sheet_('FinalRosters');
+  sh.getRange('A:A').setNumberFormat('@');
+  sh.appendRow([month, JSON.stringify(assign), JSON.stringify(extras), who, new Date()]);
+  dirty_('FinalRosters');
+}
+
 // ======================= Rules.gs =======================
 /** Shift definitions, validation and statistics (JS port of solver/roster_solver.py validate & stats). */
 var SHIFTS = {
@@ -1523,7 +1551,7 @@ var SEED_STAFF = [
 function setup() {
   Object.keys(SHEETS).forEach(function (n) {
     var sh = sheet_(n);
-    if (['Months', 'Requests', 'Rosters', 'Overrides'].indexOf(n) >= 0) sh.getRange('A:A').setNumberFormat('@');
+    if (['Months', 'Requests', 'Rosters', 'Overrides', 'FinalRosters'].indexOf(n) >= 0) sh.getRange('A:A').setNumberFormat('@');
     if (n === 'Staff') sh.getRange('C:C').setNumberFormat('@');
   });
   var props = PropertiesService.getScriptProperties();
